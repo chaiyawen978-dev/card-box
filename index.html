@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="酒馆卡收纳">
+<title>酒馆卡收纳</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="app-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#fff;color:#111;font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue","Microsoft YaHei",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+.hide{display:none!important}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#app{min-height:100%;padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+.top{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:calc(14px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px}
+.top h1{margin:0;font-size:22px;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{border:0;background:none;padding:6px;cursor:pointer;color:#333;display:flex}
+.page{padding:4px 16px 24px}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;background:rgba(255,255,255,.97);border-top:1px solid #f0f0f0;display:flex;padding-bottom:env(safe-area-inset-bottom)}
+.tab{flex:1;height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#b5b5b5;font-size:11px;cursor:pointer;border:0;background:none}
+.tab.on{color:#111}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.ch{cursor:pointer}
+.ch .cv{aspect-ratio:3/4;border-radius:14px;background:#f4f4f6 center/cover;display:flex;align-items:center;justify-content:center;color:#bbb;font-size:26px;font-weight:600;overflow:hidden}
+.ch .nm{font-size:13px;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch .ct{font-size:11px;color:#aaa}
+.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.thumbs img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:#f4f4f6;cursor:pointer;display:block}
+.thumbs.av img{border-radius:50%}
+.sec{font-size:13px;color:#999;margin:18px 0 8px;display:flex;align-items:center;gap:8px}
+.sec b{color:#111;font-size:15px;font-weight:600}
+.empty{color:#bbb;text-align:center;padding:70px 20px;font-size:13px;line-height:1.9}
+.seg{display:flex;gap:6px;margin:4px 0 12px;overflow-x:auto}
+.seg button{border:0;background:#f3f3f5;border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer;white-space:nowrap;color:#555}
+.seg button.on{background:#111;color:#fff}
+.row{display:flex;align-items:center;gap:10px;padding:12px 2px;border-bottom:1px solid #f3f3f3;cursor:pointer}
+.row .t{flex:1;min-width:0}.row .n{font-size:14.5px}.row .s{font-size:11.5px;color:#aaa;margin-top:2px}
+.row .ar{color:#ccc}
+.ln{border-left:2px solid #e8e8ee;margin-left:6px;padding-left:10px}
+.mini{border:0;background:none;color:#5865F2;font-size:13px;cursor:pointer;padding:4px 0}
+.mini.red{color:#e5484d}.mini.grey{color:#999}
+.pill{display:flex;align-items:center;justify-content:center;height:44px;border-radius:22px;border:0;background:#111;color:#fff;font-size:15px;font-weight:600;cursor:pointer;width:100%;margin-top:12px}
+.pill.ghost{background:#f3f3f5;color:#333}
+.inp{width:100%;border:0;background:#f4f4f6;border-radius:12px;padding:12px 14px;outline:none;font-size:15px}
+.hint{font-size:12px;color:#aaa;line-height:1.8;margin-top:8px}
+.sub{position:fixed;inset:0;z-index:20;background:#fff;overflow-y:auto;animation:slin .22s ease;padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+@keyframes slin{from{transform:translateX(30%);opacity:.4}to{transform:none;opacity:1}}
+.hero{display:flex;gap:14px;align-items:center;margin:2px 0 14px}
+.hero .cv{width:72px;height:96px;border-radius:12px;background:#f4f4f6 center/cover;flex:none}
+.hero .n{font-size:20px;font-weight:700}.hero .s{font-size:12px;color:#aaa;margin-top:4px}
+.chat{display:flex;flex-direction:column;gap:10px;padding:6px 0}
+.msg{max-width:84%;padding:9px 13px;border-radius:16px;background:#f3f3f5;white-space:pre-wrap;word-break:break-word;font-size:14.5px;line-height:1.65}
+.msg.me{align-self:flex-end;background:#111;color:#fff}
+.msg .who{font-size:11px;color:#999;margin-bottom:2px}.msg.me .who{color:#bbb}
+.plain{white-space:pre-wrap;word-break:break-word;font-size:14.5px;line-height:1.8;background:#fafafa;border-radius:14px;padding:14px}
+.lb{position:fixed;inset:0;z-index:60;background:#000;display:flex;align-items:center;justify-content:center}
+.lb img{max-width:100%;max-height:100%;object-fit:contain}
+.lb .x{position:absolute;top:calc(10px + env(safe-area-inset-top));right:14px;color:#fff;font-size:30px;line-height:1;padding:6px;cursor:pointer}
+.lb .bar{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));left:0;right:0;display:flex;justify-content:center;gap:22px;color:#ddd;font-size:13px}
+.lb .bar span{cursor:pointer}
+.mask{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.35);display:flex;align-items:flex-end}
+.sheet{width:100%;background:#fff;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:80vh;overflow-y:auto;animation:up .2s ease}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+.sheet h3{margin:0 0 10px;font-size:16px}
+.opt{padding:13px 4px;border-bottom:1px solid #f3f3f3;cursor:pointer;font-size:15px}
+.opt.red{color:#e5484d}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(17,17,17,.88);color:#fff;font-size:13px;padding:9px 16px;border-radius:20px;z-index:90;max-width:84vw;text-align:center}
+.sync{font-size:11.5px;color:#aaa}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="top"><h1 id="ttl">角色</h1><span class="sync" id="sync"></span><button class="ib" id="fs" title="全屏"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+  <div class="page" id="pg"></div>
+  <div class="tabs">
+    <button class="tab on" data-p="chars"><svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="3"/><circle cx="12" cy="10" r="3"/><path d="M7.5 17c1-2 2.6-3 4.5-3s3.5 1 4.5 3"/></svg>角色</button>
+    <button class="tab" data-p="shots"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.7"/><path d="M4 17.5l5-4.5 4 3.5 3-2.5 4.5 3.5"/></svg>截图</button>
+    <button class="tab" data-p="avatars"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.8"/><path d="M4.5 20c1.2-3.6 4.2-5.4 7.5-5.4s6.3 1.8 7.5 5.4"/></svg>头像</button>
+    <button class="tab" data-p="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M4 7.4l2.1 1.2M17.9 15.4l2.1 1.2M4 16.6l2.1-1.2M17.9 8.6l2.1-1.2"/></svg>设置</button>
+  </div>
+</div>
+<input type="file" id="fin" multiple hidden>
+<input type="file" id="bin" accept=".json" hidden>
+<script>
+'use strict';
+const API = 'https://weiba-card-api-singapore.onrender.com';
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const pad = n => String(n).padStart(2, '0');
+const fmt = t => { const d = new Date(t); return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+function toast(t, ms = 2000) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), ms); }
+
+// 链接里的钥匙
+const hk = location.hash.match(/[#&]k=([\w-]+)/);
+if (hk) { localStorage.setItem('cb_k', hk[1]); history.replaceState(null, '', location.pathname); }
+const KEY = localStorage.getItem('cb_k') || '';
+
+/* ---------- 本地数据库 ---------- */
+const DB = {
+  db: null,
+  open() { return new Promise((res, rej) => { const r = indexedDB.open('card-box', 1); r.onupgradeneeded = () => { const d = r.result; for (const s of ['chars', 'items', 'lines', 'blobs']) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, { keyPath: 'id' }); }; r.onsuccess = () => { this.db = r.result; res(); }; r.onerror = () => rej(r.error); }); },
+  tx(s, m = 'readonly') { return this.db.transaction(s, m).objectStore(s); },
+  all(s) { return new Promise(r => { const q = this.tx(s).getAll(); q.onsuccess = () => r(q.result || []); }); },
+  get(s, id) { return new Promise(r => { const q = this.tx(s).get(id); q.onsuccess = () => r(q.result); }); },
+  put(s, v) { return new Promise(r => { const q = this.tx(s, 'readwrite').put(v); q.onsuccess = () => r(); }); },
+  del(s, id) { return new Promise(r => { const q = this.tx(s, 'readwrite').delete(id); q.onsuccess = () => r(); }); },
+};
+let CH = [], IT = [], LN = [];
+async function load() { [CH, IT, LN] = await Promise.all([DB.all('chars'), DB.all('items'), DB.all('lines')]); }
+const urlCache = new Map();
+async function blobUrl(id) { if (urlCache.has(id)) return urlCache.get(id); const b = await DB.get('blobs', id); if (!b) return ''; const u = URL.createObjectURL(b.blob); urlCache.set(id, u); return u; }
+async function blobText(id) { const b = await DB.get('blobs', id); return b ? await b.blob.text() : ''; }
+
+async function charByName(name) {
+  name = String(name || '').trim() || '未分类';
+  let c = CH.find(x => x.name.toLowerCase() === name.toLowerCase());
+  if (!c) { c = { id: uid(), name, at: Date.now() }; CH.push(c); await DB.put('chars', c); }
+  return c;
+}
+async function lineByName(charId, name) {
+  name = String(name || '').trim(); if (!name || name === '主线') return '';
+  let l = LN.find(x => x.charId === charId && x.name === name);
+  if (!l) { l = { id: uid(), charId, name, parentId: '', at: Date.now() }; LN.push(l); await DB.put('lines', l); }
+  return l.id;
+}
+async function addItem({ type, char, line, name, filename, mime, at }, blob) {
+  const c = await charByName(char);
+  const it = { id: uid(), charId: c.id, type, lineId: await lineByName(c.id, line), name: name || '', filename: filename || '', mime: mime || blob.type || '', at: at || Date.now(), size: blob.size };
+  await DB.put('blobs', { id: it.id, blob }); await DB.put('items', it); IT.push(it);
+  if (type === 'card' && !c.cover) { c.cover = it.id; await DB.put('chars', c); }
+  return it;
+}
+
+/* ---------- 从机器人收件箱取 ---------- */
+let syncing = false;
+async function sync(quiet) {
+  if (!KEY || syncing) return; syncing = true;
+  try {
+    const r = await fetch(`${API}/api/q2/inbox?k=${KEY}`); if (r.status === 401) { $('#sync').textContent = '链接失效'; return; }
+    const j = await r.json(); const items = (j.items || []).sort((a, b) => a.at - b.at);
+    if (!items.length) { if (!quiet) toast('没有新的'); return; }
+    $('#sync').textContent = `收取中 0/${items.length}`;
+    const done = [];
+    for (const m of items) {
+      try { const f = await fetch(`${API}/api/q2/file?k=${KEY}&id=${m.id}`); if (!f.ok) { if (f.status === 404) done.push(m.id); continue; }
+        const blob = new Blob([await f.arrayBuffer()], { type: m.mime || '' });
+        await addItem({ type: m.type, char: m.char, line: m.line, name: m.name, filename: m.filename, mime: m.mime, at: m.at }, blob); done.push(m.id);
+        $('#sync').textContent = `收取中 ${done.length}/${items.length}`; } catch { }
+    }
+    if (done.length) await fetch(`${API}/api/q2/ack?k=${KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: done }) });
+    toast(`收进来 ${done.length} 个`); render();
+  } catch { if (!quiet) toast('同步失败'); }
+  finally { syncing = false; setTimeout(() => { if (!syncing) $('#sync').textContent = ''; }, 1500); }
+}
+
+/* ---------- 解析角色卡 ---------- */
+function pngChara(buf) {
+  const b = new Uint8Array(buf), dv = new DataView(buf); if (b.length < 8 || dv.getUint32(0) !== 0x89504e47) return null;
+  let p = 8, out = {};
+  while (p + 8 <= b.length) { const len = dv.getUint32(p), type = String.fromCharCode(...b.subarray(p + 4, p + 8));
+    if (type === 'tEXt') { const s = b.subarray(p + 8, p + 8 + len); const z = s.indexOf(0); if (z > 0) out[new TextDecoder('latin1').decode(s.subarray(0, z))] = new TextDecoder('latin1').decode(s.subarray(z + 1)); }
+    if (type === 'IEND') break; p += 12 + len; }
+  const raw = out.ccv3 || out.chara; if (!raw) return null;
+  try { const bin = atob(raw); return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)))); } catch { return null; }
+}
+const cardName = o => o && ((o.data && o.data.name) || o.name || o.char_name) || '';
+async function cardData(it) { const b = await DB.get('blobs', it.id); if (!b) return null; if (it.mime === 'image/png') return pngChara(await b.blob.arrayBuffer()); try { return JSON.parse(await b.blob.text()); } catch { return null; } }
+
+/* ---------- 页面 ---------- */
+let TAB = 'chars';
+const TT = { chars: '角色', shots: '截图', avatars: '头像', set: '设置' };
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => { TAB = t.dataset.p; document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t)); render(); });
+const cnt = (cid, ty) => IT.filter(i => i.charId === cid && (!ty || i.type === ty)).length;
+async function coverOf(c) {
+  const id = c.cover || (IT.find(i => i.charId === c.id && i.type === 'card' && i.mime.startsWith('image')) || IT.find(i => i.charId === c.id && i.type === 'avatar') || {}).id;
+  return id ? await blobUrl(id) : '';
+}
+async function render() {
+  $('#ttl').textContent = TT[TAB]; const pg = $('#pg');
+  if (!KEY && TAB !== 'set') { pg.innerHTML = '<div class="empty">私聊 QQ 机器人「酒馆卡收纳」发「网页」<br>它会回你一个专属链接，用那个链接打开这里</div>'; return; }
+  if (TAB === 'chars') {
+    const list = CH.filter(c => cnt(c.id)).sort((a, b) => Math.max(0, ...IT.filter(i => i.charId === b.id).map(i => i.at)) - Math.max(0, ...IT.filter(i => i.charId === a.id).map(i => i.at)));
+    if (!list.length) { pg.innerHTML = '<div class="empty">还没有角色<br>把角色卡发给 QQ 机器人，回来这里就会自动收进来</div>'; return; }
+    pg.innerHTML = `<div class="grid">${list.map(c => `<div class="ch" data-c="${c.id}"><div class="cv" data-cv="${c.id}">${esc(c.name.slice(0, 1))}</div><div class="nm">${esc(c.name)}</div><div class="ct">${[cnt(c.id, 'card') && `卡 ${cnt(c.id, 'card')}`, cnt(c.id, 'chat') && `剧情 ${cnt(c.id, 'chat')}`, cnt(c.id, 'shot') && `截图 ${cnt(c.id, 'shot')}`].filter(Boolean).join(' · ')}</div></div>`).join('')}</div>`;
+    pg.querySelectorAll('[data-c]').forEach(el => el.onclick = () => openChar(el.dataset.c));
+    for (const c of list) { const u = await coverOf(c); const el = pg.querySelector(`[data-cv="${c.id}"]`); if (u && el) { el.style.backgroundImage = `url(${u})`; el.textContent = ''; } }
+  } else if (TAB === 'shots' || TAB === 'avatars') {
+    const ty = TAB === 'shots' ? 'shot' : 'avatar';
+    const list = CH.filter(c => cnt(c.id, ty));
+    if (!list.length) { pg.innerHTML = `<div class="empty">还没有${TT[TAB]}<br>发图片给机器人时配文写角色名${ty === 'avatar' ? '，前面加「头像」' : ''}</div>`; return; }
+    pg.innerHTML = list.map(c => `<div class="sec"><b>${esc(c.name)}</b>${cnt(c.id, ty)} 张</div><div class="thumbs ${ty === 'avatar' ? 'av' : ''}" data-g="${c.id}"></div>`).join('');
+    for (const c of list) fillThumbs(pg.querySelector(`[data-g="${c.id}"]`), IT.filter(i => i.charId === c.id && i.type === ty).sort((a, b) => b.at - a.at));
+  } else renderSet(pg);
+}
+async function fillThumbs(box, items) {
+  box.innerHTML = '';
+  for (let i = 0; i < items.length; i++) { const im = document.createElement('img'); im.loading = 'lazy'; im.src = await blobUrl(items[i].id); im.onclick = () => viewer(items, i); box.appendChild(im); }
+}
+
+/* ---------- 角色页 ---------- */
+function subpage(title, right = '') {
+  const m = document.createElement('div'); m.className = 'sub';
+  m.innerHTML = `<div class="top"><button class="ib bk"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1>${esc(title)}</h1>${right}</div><div class="page"></div>`;
+  m.querySelector('.bk').onclick = () => history.back();
+  document.body.appendChild(m); history.pushState({ sub: 1 }, ''); return m;
+}
+window.addEventListener('popstate', () => { const s = [...document.querySelectorAll('.sub')].pop(); if (s) { s.remove(); render(); } });
+
+async function openChar(cid, seg = 'card') {
+  const c = CH.find(x => x.id === cid); if (!c) return;
+  const m = subpage(c.name, `<button class="ib more"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>`);
+  const box = m.querySelector('.page');
+  m.querySelector('.more').onclick = () => sheet('角色', [
+    ['改名', async () => { const n = prompt('角色名', c.name); if (n && n.trim()) { c.name = n.trim(); await DB.put('chars', c); m.querySelector('h1').textContent = c.name; toast('已改'); } }],
+    ['合并到另一个角色', async () => { const to = await pickChar('合并到', c.id); if (!to) return; for (const it of IT.filter(i => i.charId === c.id)) { it.charId = to.id; await DB.put('items', it); } for (const l of LN.filter(l => l.charId === c.id)) { l.charId = to.id; await DB.put('lines', l); } CH = CH.filter(x => x.id !== c.id); await DB.del('chars', c.id); history.back(); toast('已合并'); }],
+    ['删除这个角色和全部内容', async () => { if (!confirm(`删除「${c.name}」和它的所有卡、剧情、截图、头像？`)) return; for (const it of IT.filter(i => i.charId === c.id)) await delItem(it); for (const l of LN.filter(l => l.charId === c.id)) await DB.del('lines', l.id); LN = LN.filter(l => l.charId !== c.id); CH = CH.filter(x => x.id !== c.id); await DB.del('chars', c.id); history.back(); toast('已删除'); }, 'red'],
+  ]);
+  const draw = async () => {
+    const cv = await coverOf(c);
+    box.innerHTML = `<div class="hero"><div class="cv" style="${cv ? `background-image:url(${cv})` : ''}"></div><div><div class="n">${esc(c.name)}</div><div class="s">卡 ${cnt(c.id, 'card')} · 剧情 ${cnt(c.id, 'chat')} · 截图 ${cnt(c.id, 'shot')} · 头像 ${cnt(c.id, 'avatar')}</div></div></div>
+      <div class="seg">${[['card', '角色卡'], ['story', '剧情分线'], ['shot', '截图'], ['avatar', '头像']].map(([k, n]) => `<button data-s="${k}" class="${seg === k ? 'on' : ''}">${n}</button>`).join('')}</div><div id="sv"></div>`;
+    box.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { seg = b.dataset.s; draw(); });
+    const sv = box.querySelector('#sv');
+    if (seg === 'card') {
+      const cards = IT.filter(i => i.charId === c.id && i.type === 'card').sort((a, b) => b.at - a.at);
+      sv.innerHTML = cards.length ? cards.map((it, i) => `<div class="row" data-i="${i}"><div class="t"><div class="n">${esc(it.name || c.name)}${i === 0 ? '<span style="color:#5865F2;font-size:11px;margin-left:6px">最新</span>' : ''}</div><div class="s">${fmt(it.at)} · ${it.mime === 'image/png' ? 'PNG' : 'JSON'} · ${(it.size / 1024 / 1024).toFixed(1)} MB</div></div><span class="ar">›</span></div>`).join('') : '<div class="empty">还没有角色卡</div>';
+      sv.querySelectorAll('[data-i]').forEach(el => el.onclick = () => cardMenu(cards[+el.dataset.i], c, draw));
+    } else if (seg === 'story') drawStory(sv, c, draw);
+    else { const items = IT.filter(i => i.charId === c.id && i.type === seg).sort((a, b) => b.at - a.at);
+      if (!items.length) { sv.innerHTML = '<div class="empty">还没有</div>'; return; }
+      if (seg === 'shot') { const lines = [{ id: '', name: '主线' }, ...LN.filter(l => l.charId === c.id)];
+        sv.innerHTML = lines.filter(l => items.some(i => (i.lineId || '') === l.id)).map(l => `<div class="sec"><b>${esc(l.name)}</b></div><div class="thumbs" data-l="${l.id}"></div>`).join('');
+        lines.forEach(l => { const el = sv.querySelector(`[data-l="${l.id}"]`); if (el) fillThumbs(el, items.filter(i => (i.lineId || '') === l.id)); });
+      } else { sv.innerHTML = '<div class="thumbs av"></div>'; fillThumbs(sv.firstChild, items); } }
+  };
+  draw();
+}
+async function cardMenu(it, c, redraw) {
+  const d = await cardData(it);
+  sheet(it.name || c.name, [
+    ['看设定', () => showCardInfo(it, d)],
+    ['下载', () => download(it)],
+    ['设为封面', async () => { c.cover = it.id; await DB.put('chars', c); redraw(); toast('已设为封面'); }],
+    ['删除', async () => { if (!confirm('删除这张卡？')) return; await delItem(it); redraw(); }, 'red'],
+  ]);
+}
+function showCardInfo(it, d) {
+  const m = subpage(it.name || '角色卡'); const x = (d && d.data) || d || {};
+  const f = [['简介', x.creator_notes], ['描述', x.description], ['性格', x.personality], ['场景', x.scenario], ['开场白', x.first_mes]].filter(([, v]) => v);
+  m.querySelector('.page').innerHTML = f.length ? f.map(([k, v]) => `<div class="sec"><b>${k}</b></div><div class="plain">${esc(v)}</div>`).join('') : '<div class="empty">读不出设定</div>';
+}
+async function download(it) { const b = await DB.get('blobs', it.id); const a = document.createElement('a'); a.href = URL.createObjectURL(b.blob); a.download = it.filename || `${it.name || 'card'}.${it.mime === 'image/png' ? 'png' : it.mime.includes('json') ? 'json' : 'txt'}`; document.body.appendChild(a); a.click(); a.remove(); }
+async function delItem(it) { await DB.del('items', it.id); await DB.del('blobs', it.id); IT = IT.filter(i => i.id !== it.id); }
+
+/* ---------- 剧情分线 ---------- */
+function drawStory(sv, c, redraw) {
+  const lines = LN.filter(l => l.charId === c.id);
+  const kids = pid => lines.filter(l => (l.parentId || '') === pid);
+  const n = lid => IT.filter(i => i.charId === c.id && (i.lineId || '') === lid && (i.type === 'chat' || i.type === 'shot')).length;
+  const tree = (pid, depth) => kids(pid).map(l => `<div class="${depth ? 'ln' : ''}"><div class="row" data-l="${l.id}"><div class="t"><div class="n">${esc(l.name)}</div><div class="s">${n(l.id)} 条 · 从「${esc(pid ? (lines.find(x => x.id === pid) || {}).name : '主线')}」分出</div></div><span class="ar">›</span></div>${tree(l.id, depth + 1)}</div>`).join('');
+  sv.innerHTML = `<div class="row" data-l=""><div class="t"><div class="n">主线</div><div class="s">${n('')} 条</div></div><span class="ar">›</span></div><div class="ln">${tree('', 1)}</div>
+    <button class="pill ghost" id="nl">新建分线</button><div class="hint">发给机器人时配文写「${esc(c.name)} 线 分线名」，会自动放进那条线。</div>`;
+  sv.querySelectorAll('[data-l]').forEach(el => el.onclick = () => openLine(c, el.dataset.l));
+  sv.querySelector('#nl').onclick = async () => { const name = prompt('分线名字'); if (!name || !name.trim()) return; const from = await pickLine(c, '从哪条线分出'); if (from === null) return; const l = { id: uid(), charId: c.id, name: name.trim(), parentId: from, at: Date.now() }; LN.push(l); await DB.put('lines', l); redraw(); };
+}
+async function openLine(c, lid) {
+  const l = LN.find(x => x.id === lid); const name = l ? l.name : '主线';
+  const m = subpage(`${c.name} · ${name}`, l ? `<button class="ib more"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>` : '');
+  if (l) m.querySelector('.more').onclick = () => sheet(name, [
+    ['改名', async () => { const n = prompt('分线名字', l.name); if (n && n.trim()) { l.name = n.trim(); await DB.put('lines', l); m.querySelector('h1').textContent = `${c.name} · ${l.name}`; } }],
+    ['删除这条线（内容移回主线）', async () => { if (!confirm('删除这条分线？里面的内容会移回主线。')) return; for (const it of IT.filter(i => i.lineId === l.id)) { it.lineId = ''; await DB.put('items', it); } for (const k of LN.filter(x => x.parentId === l.id)) { k.parentId = l.parentId || ''; await DB.put('lines', k); } LN = LN.filter(x => x.id !== l.id); await DB.del('lines', l.id); history.back(); }, 'red'],
+  ]);
+  const box = m.querySelector('.page');
+  const items = IT.filter(i => i.charId === c.id && (i.lineId || '') === lid && (i.type === 'chat' || i.type === 'shot')).sort((a, b) => a.at - b.at);
+  if (!items.length) { box.innerHTML = '<div class="empty">这条线还没有内容</div>'; return; }
+  box.innerHTML = items.map((it, i) => `<div class="sec"><b>${it.type === 'chat' ? '聊天记录' : '截图'}</b>${fmt(it.at)}<span style="flex:1"></span><button class="mini grey" data-m="${i}">管理</button></div><div data-b="${i}"></div>`).join('');
+  const shots = items.filter(i => i.type === 'shot');
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i], el = box.querySelector(`[data-b="${i}"]`);
+    if (it.type === 'shot') { const im = document.createElement('img'); im.src = await blobUrl(it.id); im.style.cssText = 'width:100%;border-radius:12px;display:block;cursor:pointer'; im.onclick = () => viewer(shots, shots.indexOf(it)); el.appendChild(im); }
+    else el.innerHTML = renderChat(await blobText(it.id), it, c);
+  }
+  box.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { const it = items[+b.dataset.m]; sheet('管理', [
+    ['移到另一条线', async () => { const to = await pickLine(c, '移到'); if (to === null) return; it.lineId = to; await DB.put('items', it); history.back(); setTimeout(() => openLine(c, lid), 80); }],
+    ...(it.type === 'chat' ? [['全屏看', async () => { const s = subpage(it.filename || '聊天记录'); s.querySelector('.page').innerHTML = renderChat(await blobText(it.id), it, c); }]] : []),
+    ['下载', () => download(it)],
+    ['删除', async () => { if (!confirm('删除？')) return; await delItem(it); history.back(); setTimeout(() => openLine(c, lid), 80); }, 'red'],
+  ]); });
+}
+function renderChat(text, it, c) {
+  const rows = text.split('\n').filter(s => s.trim());
+  let msgs = null;
+  if (rows.length && rows[0].trim().startsWith('{')) { try { const ps = rows.map(r => JSON.parse(r)); msgs = ps.filter(p => p.mes !== undefined); } catch { msgs = null; } }
+  if (msgs && msgs.length) return `<div class="chat">${msgs.map(p => `<div class="msg ${p.is_user ? 'me' : ''}"><div class="who">${esc(p.name || '')}</div>${esc(String(p.mes).replace(/<[^>]+>/g, ''))}</div>`).join('')}</div>`;
+  return `<div class="plain">${esc(text)}</div>`;
+}
+
+/* ---------- 通用：选择、弹窗、看图 ---------- */
+function sheet(title, opts) {
+  const mk = document.createElement('div'); mk.className = 'mask';
+  mk.innerHTML = `<div class="sheet"><h3>${esc(title)}</h3>${opts.map((o, i) => `<div class="opt ${o[2] || ''}" data-o="${i}">${esc(o[0])}</div>`).join('')}<div class="opt" style="color:#999;border:0;text-align:center">取消</div></div>`;
+  mk.onclick = e => { if (e.target === mk || !e.target.dataset.o) { if (e.target === mk || e.target.classList.contains('opt')) mk.remove(); return; } mk.remove(); opts[+e.target.dataset.o][1](); };
+  document.body.appendChild(mk);
+}
+function pickLine(c, title) { return new Promise(res => { const ls = [{ id: '', name: '主线' }, ...LN.filter(l => l.charId === c.id)]; let done = false; sheet(title, ls.map(l => [l.name, () => { done = true; res(l.id); }])); const mk = [...document.querySelectorAll('.mask')].pop(); new MutationObserver((_, o) => { if (!document.body.contains(mk)) { o.disconnect(); setTimeout(() => { if (!done) res(null); }, 0); } }).observe(document.body, { childList: true }); }); }
+function pickChar(title, except) { return new Promise(res => { let done = false; sheet(title, CH.filter(x => x.id !== except).map(x => [x.name, () => { done = true; res(x); }])); const mk = [...document.querySelectorAll('.mask')].pop(); new MutationObserver((_, o) => { if (!document.body.contains(mk)) { o.disconnect(); setTimeout(() => { if (!done) res(null); }, 0); } }).observe(document.body, { childList: true }); }); }
+async function viewer(items, i) {
+  const m = document.createElement('div'); m.className = 'lb';
+  const draw = async () => { const it = items[i]; const c = CH.find(x => x.id === it.charId) || {};
+    m.innerHTML = `<img src="${await blobUrl(it.id)}"><div class="x">×</div><div class="bar"><span>${i + 1} / ${items.length}</span><span data-a="mv">移到角色</span><span data-a="dl">下载</span><span data-a="del">删除</span></div>`;
+    m.querySelector('.x').onclick = e => { e.stopPropagation(); close(); };
+    m.querySelector('[data-a="dl"]').onclick = e => { e.stopPropagation(); download(it); };
+    m.querySelector('[data-a="mv"]').onclick = async e => { e.stopPropagation(); const to = await pickChar(`从「${c.name || ''}」移到`, it.charId); if (!to) return; it.charId = to.id; it.lineId = ''; await DB.put('items', it); toast(`已移到 ${to.name}`); };
+    m.querySelector('[data-a="del"]').onclick = async e => { e.stopPropagation(); if (!confirm('删除这张？')) return; await delItem(it); items.splice(i, 1); if (!items.length) return close(); i = Math.min(i, items.length - 1); draw(); };
+  };
+  const close = () => { m.remove(); if (document.fullscreenElement && m._fs) document.exitFullscreen().catch(() => {}); render(); };
+  let sx = 0; m.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
+  m.addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 50 && items.length > 1) { i = (i + (dx < 0 ? 1 : -1) + items.length) % items.length; draw(); } });
+  draw(); document.body.appendChild(m);
+}
+
+/* ---------- 设置 ---------- */
+function renderSet(pg) {
+  pg.innerHTML = `
+    <div class="row" id="s-sync"><div class="t"><div class="n">立即同步</div><div class="s">打开网页时会自动从机器人收取，没取的 7 天后自动清掉</div></div><span class="ar">›</span></div>
+    <div class="row" id="s-add"><div class="t"><div class="n">手动添加</div><div class="s">从手机里选角色卡、截图、头像、聊天记录</div></div><span class="ar">›</span></div>
+    <div class="row" id="s-fs"><div class="t"><div class="n">全屏</div><div class="s">右上角的方框也能切换</div></div><span class="ar">›</span></div>
+    <div class="row" id="s-bak"><div class="t"><div class="n">导出备份</div><div class="s">全部内容存都在这台手机的浏览器里，清浏览器数据会丢，记得备份</div></div><span class="ar">›</span></div>
+    <div class="row" id="s-imp"><div class="t"><div class="n">导入备份</div><div class="s">换手机或换浏览器时用</div></div><span class="ar">›</span></div>
+    <div class="sec">机器人用法</div>
+    <div class="plain" style="font-size:13.5px">· 角色卡：图片或文件都行，自动认出角色名
+· 截图：配文写角色名，比如「迟宵」
+· 头像：配文「头像 迟宵」
+· 聊天记录：酒馆导出的 jsonl / txt，或直接粘贴文字（第一行写角色名）
+· 分线：配文加「线 名字」，比如「迟宵 线 if线」
+· 发「网页」拿专属链接</div>
+    <div class="hint">${KEY ? '已连接机器人' : '还没连接：私聊机器人发「网页」，用它回的链接打开'}</div>`;
+  $('#s-sync').onclick = () => sync(false);
+  $('#s-add').onclick = () => $('#fin').click();
+  $('#s-fs').onclick = toggleFs;
+  $('#s-bak').onclick = backup;
+  $('#s-imp').onclick = () => $('#bin').click();
+}
+$('#fin').onchange = async e => {
+  const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return;
+  const isImg = f => /^image\//.test(f.type);
+  let char = '';
+  const plain = [];
+  for (const f of fs) { const buf = await f.arrayBuffer(); const o = f.type === 'image/png' ? pngChara(buf) : null;
+    if (o) { const n = cardName(o) || '未命名角色'; await addItem({ type: 'card', char: n, name: n, filename: f.name, mime: 'image/png' }, f); continue; }
+    if (/\.json$/i.test(f.name)) { try { const j = JSON.parse(await f.text()); const n = cardName(j); if (n) { await addItem({ type: 'card', char: n, name: n, filename: f.name, mime: 'application/json' }, f); continue; } } catch { } }
+    if (/\.jsonl$/i.test(f.name)) { let n = ''; try { n = JSON.parse((await f.text()).split('\n')[0]).character_name || ''; } catch { } if (n) { await addItem({ type: 'chat', char: n, name: n, filename: f.name, mime: 'application/jsonl' }, f); continue; } }
+    plain.push(f); }
+  if (plain.length) {
+    if (!char) char = prompt(`${plain.length} 个文件是哪个角色的？`, '') || '';
+    const av = plain.every(isImg) && confirm('这些图片是头像吗？（取消 = 截图）');
+    for (const f of plain) await addItem({ type: isImg(f) ? (av ? 'avatar' : 'shot') : 'chat', char, filename: f.name, mime: f.type || 'text/plain' }, f);
+  }
+  toast(`已添加 ${fs.length} 个`); render();
+};
+async function backup() {
+  toast('打包中…');
+  const blobs = {}; for (const it of IT) { const b = await DB.get('blobs', it.id); if (b) blobs[it.id] = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b.blob); }); }
+  const data = JSON.stringify({ app: 'card-box', v: 1, at: Date.now(), chars: CH, items: IT, lines: LN, blobs });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); const d = new Date(); a.download = `酒馆卡收纳备份_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.json`; document.body.appendChild(a); a.click(); a.remove();
+}
+$('#bin').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const j = JSON.parse(await f.text()); if (j.app !== 'card-box') throw 0;
+    for (const c of j.chars) if (!CH.find(x => x.id === c.id)) await DB.put('chars', c);
+    for (const l of j.lines) await DB.put('lines', l);
+    for (const it of j.items) { const u = j.blobs[it.id]; if (!u) continue; await DB.put('blobs', { id: it.id, blob: await (await fetch(u)).blob() }); await DB.put('items', it); }
+    await load(); render(); toast('已导入'); } catch { toast('不是这个网页的备份'); }
+};
+function toggleFs() { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else (document.documentElement.requestFullscreen ? document.documentElement.requestFullscreen() : Promise.reject()).catch(() => toast('这个浏览器不支持全屏，可以添加到主屏幕')); }
+$('#fs').onclick = toggleFs;
+
+(async () => {
+  await DB.open(); await load(); render();
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  sync(true);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(true); });
+  setInterval(() => { if (!document.hidden) sync(true); }, 30000);
+})();
+</script>
+</body>
+</html>
