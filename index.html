@@ -130,9 +130,9 @@ async function lineByName(charId, name) {
   if (!l) { l = { id: uid(), charId, name, parentId: '', at: Date.now() }; LN.push(l); await DB.put('lines', l); }
   return l.id;
 }
-async function addItem({ type, char, line, name, filename, mime, at }, blob) {
+async function addItem({ type, char, line, name, filename, mime, at, src }, blob) {
   const c = await charByName(char);
-  const it = { id: uid(), charId: c.id, type, lineId: await lineByName(c.id, line), name: name || '', filename: filename || '', mime: mime || blob.type || '', at: at || Date.now(), size: blob.size };
+  const it = { id: uid(), src: src || '', charId: c.id, type, lineId: await lineByName(c.id, line), name: name || '', filename: filename || '', mime: mime || blob.type || '', at: at || Date.now(), size: blob.size };
   await DB.put('blobs', { id: it.id, blob }); await DB.put('items', it); IT.push(it);
   if (type === 'card' && !c.cover) { c.cover = it.id; await DB.put('chars', c); }
   return it;
@@ -144,14 +144,14 @@ async function sync(quiet) {
   if (!KEY || syncing) return; syncing = true;
   try {
     const r = await fetch(`${API}/api/q2/inbox?k=${KEY}`); if (r.status === 401) { $('#sync').textContent = '链接失效'; return; }
-    const j = await r.json(); const items = (j.items || []).sort((a, b) => a.at - b.at);
+    const j = await r.json(); const have = new Set(IT.map(i => i.src).filter(Boolean)); const items = (j.items || []).filter(m => !have.has(m.id)).sort((a, b) => a.at - b.at);
     if (!items.length) { if (!quiet) toast('没有新的'); return; }
     $('#sync').textContent = `收取中 0/${items.length}`;
     const done = [];
     for (const m of items) {
       try { const f = await fetch(`${API}/api/q2/file?k=${KEY}&id=${m.id}`); if (!f.ok) { if (f.status === 404) done.push(m.id); continue; }
         const blob = new Blob([await f.arrayBuffer()], { type: m.mime || '' });
-        await addItem({ type: m.type, char: m.char, line: m.line, name: m.name, filename: m.filename, mime: m.mime, at: m.at }, blob); done.push(m.id);
+        await addItem({ type: m.type, char: m.char, line: m.line, name: m.name, filename: m.filename, mime: m.mime, at: m.at, src: m.id }, blob); done.push(m.id);
         $('#sync').textContent = `收取中 ${done.length}/${items.length}`; } catch { }
     }
     if (done.length) await fetch(`${API}/api/q2/ack?k=${KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: done }) });
