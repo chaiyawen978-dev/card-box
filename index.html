@@ -68,7 +68,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .day{font-size:12px;color:#999;margin:16px 0 8px}
 .sum{background:#f6f6f8;border-radius:16px;padding:14px 16px;margin:4px 0 6px}.sum1{display:flex;align-items:baseline;gap:6px}.sum1 b{font-size:30px;font-weight:800}.sum1 span{font-size:14px;color:#666}.sum2{font-size:12.5px;color:#999;margin-top:2px}.sum3{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.sum3 span{font-size:12px;background:#fff;border-radius:10px;padding:3px 9px;color:#555}
 .lg{padding:12px 0;border-bottom:1px solid #f3f3f3}
-.lg1{display:flex;gap:8px;align-items:baseline;font-size:12.5px;color:#999}.lg1 b{font-size:15px;color:#111}
+.lg0{font-size:15px;font-weight:700;color:#111}.lg1{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;font-size:12.5px;color:#999;margin-top:3px}.lg1 b{font-size:13.5px;color:#444;font-weight:600}
 .lgt{font-size:14.5px;margin-top:4px;white-space:pre-wrap;word-break:break-word}.lgt.mute{color:#bbb;font-size:13px}
 .lgi{display:flex;gap:6px;margin-top:8px;overflow-x:auto;scrollbar-width:none}.lgi::-webkit-scrollbar{display:none}
 .lgi img,.lgc{flex:none;width:64px;height:64px;border-radius:10px;object-fit:cover;object-position:top;background:#f2f2f4;cursor:pointer}
@@ -218,7 +218,13 @@ async function render() {
     let log = []; try { const r = await fetch(`${API}/api/cb/log?k=${KEY}`); const j = await r.json(); log = j.log || []; } catch { }
     const seen = new Set(log.flatMap(e => e.ids || []));
     const old = IT.filter(i => i.by && i.by !== 'web' && !seen.has(i.id)).map(i => ({ at: i.at, kind: '', text: '', ids: [i.id], old: 1 }));
-    const all = log.concat(old).sort((a, b) => b.at - a.at);
+    const raw = log.concat(old).sort((a, b) => b.at - a.at);
+    // 同一时间（3 分钟内）发给同一角色同一条线的合成一条
+    const keyOf = e => { const it = (e.ids || []).map(id => IT.find(i => i.id === id)).find(Boolean); return it ? it.charId + '|' + (it.lineId || '') : 'x' + e.at; };
+    const all = [];
+    for (const e of raw) { const last = all[all.length - 1]; const k = keyOf(e);
+      if (last && last._k === k && last._t - e.at <= 180000) { last.ids = (e.ids || []).concat(last.ids); if (e.text && !last.texts.includes(e.text)) last.texts.unshift(e.text); last.reply = [e.reply, last.reply].filter(Boolean).join('\n'); last.at = e.at; last._t = e.at; last.n++; }
+      else all.push({ ...e, ids: (e.ids || []).slice(), texts: e.text ? [e.text] : [], _k: k, _t: e.at, end: e.at, n: 1 }); }
     if (!all.length) { pg._h = ''; pg.innerHTML = '<div class="empty">还没有发卡记录<br>以后发给机器人的每一条都会记在这里</div>'; return; }
     const what = it => it ? (it.type === 'card' ? `角色卡《${it.name || ''}》` : it.type === 'chat' ? '聊天记录' : it.type === 'avatar' ? '头像' : '截图') : '';
     const nShot = IT.filter(i => i.type === 'shot').length, nCard = IT.filter(i => i.type === 'card').length, nAv = IT.filter(i => i.type === 'avatar').length, nChat = IT.filter(i => i.type === 'chat').length;
@@ -231,8 +237,9 @@ async function render() {
       const first = its.find(Boolean); const ch = first ? CH.find(c => c.id === first.charId) : null; const ln = first ? LN.find(l => l.id === first.lineId) : null;
       const kinds = {}; its.forEach(it => { if (it) { const w = what(it); kinds[w] = (kinds[w] || 0) + 1; } });
       const sum = Object.entries(kinds).map(([w, n]) => n > 1 ? `${w} ×${n}` : w).join('、');
-      html += `<div class="lg" data-e="${k}"><div class="lg1"><b>${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}</b><span>${e.old ? '之前收的' : e.kind === 'group' ? '群聊' : '私聊'}</span>${ch ? `<span>${esc(ch.name)}${ln ? ' · ' + esc(ln.name) : ''}</span>` : ''}</div>
-        ${e.text ? `<div class="lgt">${esc(e.text)}</div>` : (e.old ? '' : '<div class="lgt mute">没写配文</div>')}
+      html += `<div class="lg" data-e="${k}"><div class="lg0">${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}${e.end - e.at > 1000 ? ` – ${pad(new Date(e.end).getHours())}:${pad(new Date(e.end).getMinutes())}:${pad(new Date(e.end).getSeconds())}` : ''}</div>
+        <div class="lg1">${ch ? `<b>${esc(ch.name)}${ln ? ' · ' + esc(ln.name) : ''}</b>` : ''}${e.kind ? `<span>${e.kind === 'group' ? '群聊' : '私聊'}</span>` : ''}${its.length > 1 ? `<span>${its.length} 个</span>` : ''}</div>
+        ${e.texts.length ? `<div class="lgt">${e.texts.map(esc).join('<br>')}</div>` : ''}
         ${its.length ? `<div class="lgi">${its.map((it, x) => it ? (it.type === 'chat' ? `<div class="lgc" data-x="${x}">聊天<br>记录</div>` : `<img data-x="${x}" loading="lazy" src="${fileUrl(it.id)}${it.type === 'card' ? '&t=1' : ''}">`) : '<div class="lgc gone">已删除</div>').join('')}</div>` : ''}
         <div class="lgs">${sum ? '存了：' + esc(sum) : ''}${e.reply && /没存上|太大|失败|认不出来/.test(e.reply) ? `<span class="bad">${esc(e.reply.split('\n').filter(x => /没存上|太大|失败|认不出来/.test(x)).join('，'))}</span>` : ''}${!sum && !e.old && e.reply && !/没存上|太大|失败|认不出来/.test(e.reply) ? esc(e.reply.split('\n')[0]) : ''}</div></div>`;
     });
