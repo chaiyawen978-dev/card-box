@@ -117,6 +117,7 @@ img.full{width:100%;display:block;border-radius:12px;margin-bottom:10px;backgrou
 .sheet h3{margin:0 0 10px;font-size:16px}
 .opt{padding:13px 4px;border-bottom:1px solid #f3f3f3;cursor:pointer;font-size:15px}
 .opt.red{color:#e5484d}
+.ti{width:100%;border:0;outline:none;background:#f3f3f5;border-radius:12px;padding:12px 14px;font-size:15px}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(17,17,17,.88);color:#fff;font-size:13px;padding:9px 16px;border-radius:20px;z-index:90;max-width:84vw;text-align:center}
 .sync{font-size:11.5px;color:#aaa}
 @media (display-mode: fullscreen),(display-mode: standalone){.top,.bh{padding-top:10px}.lb .x{top:10px}}
@@ -268,9 +269,9 @@ async function openChar(cid) {
   const m = bigPage(c.name, `<button class="pl" id="mg">管理</button><button class="rb dark" id="ad"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>`);
   const box = m.querySelector('.page');
   m.querySelector('#mg').onclick = () => sheet(c.name, [
-    ['改名', async () => { const n = prompt('角色名', c.name); if (n && n.trim()) { await op({ op: 'renameChar', id: c.id, name: n.trim() }); c.name = n.trim(); draw(); toast('已改'); } }],
+    ['改名', async () => { const n = await askText('角色名', c.name); if (n && n.trim()) { await op({ op: 'renameChar', id: c.id, name: n.trim() }); c.name = n.trim(); draw(); toast('已改'); } }],
     ['合并到另一个角色', async () => { const to = await pickChar('合并到', c.id); if (!to) return; await op({ op: 'mergeChar', id: c.id, to: to.id }); history.back(); toast('已合并'); }],
-    ['删除这个角色和全部内容', async () => { if (!confirm(`删除「${c.name}」和它的所有卡、截图、头像？`)) return; await op({ op: 'delChar', id: c.id }); history.back(); toast('已删除'); }, 'red'],
+    ['删除这个角色和全部内容', async () => { if (!(await askYes(`删除「${c.name}」和它的所有卡、截图、头像？`, '确定'))) return; await op({ op: 'delChar', id: c.id }); history.back(); toast('已删除'); }, 'red'],
   ]);
   m.querySelector('#ad').onclick = async () => { const lid = await pickLine(c, '存到哪条线'); if (lid === null) return; const l = LN.find(x => x.id === lid); addShots(c, l ? l.name : '', draw); };
   const shotsOf = lid => IT.filter(i => i.charId === c.id && (i.lineId || '') === lid && i.type === 'shot').sort((a, b) => a.at - b.at);
@@ -283,7 +284,7 @@ async function openChar(cid) {
         <div class="tl" id="nl"><div class="tc add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div><b>新建分线</b><i>&nbsp;</i></div></div>
       ${lines.length > 1 ? '<div class="lh">长按分线可以拖动排序</div>' : ''}`;
     box.querySelector('#ar').onclick = () => openArchive(c);
-    box.querySelector('#nl').onclick = async () => { const name = prompt('分线名字'); if (!name || !name.trim()) return; await op({ op: 'addLine', charId: c.id, name: name.trim(), parentId: '' }); draw(); };
+    box.querySelector('#nl').onclick = async () => { const name = await askText('分线名字'); if (!name || !name.trim()) return; await op({ op: 'addLine', charId: c.id, name: name.trim(), parentId: '' }); draw(); };
     const lt = box.querySelector('#lt');
     lt.querySelectorAll('.tl[data-l]').forEach(el => { el.onclick = () => { if (el._dragged) return; openLine(c, el.dataset.l); }; });
     dragSort(lt, async ids => { await op({ op: 'orderLines', charId: c.id, ids }); });
@@ -327,7 +328,7 @@ async function cardMenu(it, c, redraw) {
     ['看设定', () => showCardInfo(it, d)],
     ['下载', () => download(it)],
     ['设为封面', async () => { await op({ op: 'setCover', id: c.id, item: it.id }); c.cover = it.id; redraw(); toast('已设为封面'); }],
-    ['删除', async () => { if (!confirm('删除这张卡？')) return; await delItem(it); redraw(); }, 'red'],
+    ['删除', async () => { if (!(await askYes('删除这张卡？', '确定'))) return; await delItem(it); redraw(); }, 'red'],
   ]);
 }
 function showCardInfo(it, d) {
@@ -348,7 +349,7 @@ function drawStory(sv, c, redraw) {
     + `<button class="pill ghost" id="nl">新建分线</button><div class="hint">发截图时配文写「${esc(c.name)} if线」或「${esc(c.name)} 线 if线」就会放进那条线；配文单独发一条也行，会把前后 3 分钟的图归过去。</div>`;
   all.forEach(([l]) => { const el = sv.querySelector(`[data-t="${l.id}"]`); const it = shotsOf(l.id); if (it.length) fillByDay(el, it); else el.innerHTML = '<div style="color:#ccc;font-size:12px;grid-column:1/-1">还没有截图</div>'; });
   sv.querySelectorAll('.sec[data-l]').forEach(el => el.onclick = () => openLine(c, el.dataset.l));
-  sv.querySelector('#nl').onclick = async () => { const name = prompt('分线名字'); if (!name || !name.trim()) return; const from = await pickLine(c, '从哪条线分出'); if (from === null) return; await op({ op: 'addLine', charId: c.id, name: name.trim(), parentId: from }); redraw(); };
+  sv.querySelector('#nl').onclick = async () => { const name = await askText('分线名字'); if (!name || !name.trim()) return; const from = await pickLine(c, '从哪条线分出'); if (from === null) return; await op({ op: 'addLine', charId: c.id, name: name.trim(), parentId: from }); redraw(); };
 }
 /* 分线里面：同剧情线那页——三列格子，全部/收藏/排序，选择后批量处理 */
 let LSORT = localStorage.getItem('cb-sort') || 'old';
@@ -380,7 +381,7 @@ async function openLine(c, lid) {
   };
   m.addEventListener('click', async e => {
     const a = e.target.closest('[data-a]')?.dataset.a, b = e.target.closest('[data-b]')?.dataset.b; const l = L();
-    if (a === 'search') { const t = prompt('搜备注或标签', q); if (t !== null) { q = t.trim(); draw(); } }
+    if (a === 'search') { const t = await askText('搜备注或标签', q); if (t !== null) { q = t.trim(); draw(); } }
     else if (a === 'clr') { q = ''; draw(); }
     else if (a === 'sort') { LSORT = LSORT === 'new' ? 'old' : 'new'; localStorage.setItem('cb-sort', LSORT); draw(); }
     else if (a === 'sel') { sel = new Set(); draw(); }
@@ -388,15 +389,15 @@ async function openLine(c, lid) {
     else if (a === 'all') { const ids = list().map(i => i.id); sel = sel.size === ids.length ? new Set() : new Set(ids); draw(); }
     else if (a === 'add') addShots(c, l ? l.name : '', draw);
     else if (a === 'lm' && l) sheet(l.name, [
-      ['改名', async () => { const n = prompt('分线名字', l.name); if (n && n.trim()) { await op({ op: 'renameLine', id: l.id, name: n.trim() }); draw(); } }],
-      ['删除这条线（截图移回主线）', async () => { if (!confirm('删除这条分线？里面的截图会移回主线。')) return; await op({ op: 'delLine', id: l.id }); history.back(); }, 'red'],
+      ['改名', async () => { const n = await askText('分线名字', l.name); if (n && n.trim()) { await op({ op: 'renameLine', id: l.id, name: n.trim() }); draw(); } }],
+      ['删除这条线（截图移回主线）', async () => { if (!(await askYes('删除这条分线？里面的截图会移回主线。', '确定'))) return; await op({ op: 'delLine', id: l.id }); history.back(); }, 'red'],
     ]);
     if (b && sel) {
       const ids = [...sel]; if (!ids.length) return toast('先选几张');
-      if (b === 'line') { const to = await pickLine(c, `把 ${ids.length} 张移到`); if (to === null) return; for (const id of ids) await op({ op: 'moveItem', id, lineId: to }); toast('已移过去'); }
-      else if (b === 'move') { const to = await pickChar(`把 ${ids.length} 张改绑到`, c.id); if (!to) return; for (const id of ids) await op({ op: 'moveItem', id, charId: to.id }); toast(`已改绑到 ${to.name}`); }
-      else if (b === 'fav') { for (const id of ids) await op({ op: 'setItem', id, fav: 1 }); toast('已收藏'); }
-      else if (b === 'del') { if (!confirm(`删除这 ${ids.length} 张？`)) return; for (const id of ids) await op({ op: 'delItem', id }); toast('已删除'); }
+      if (b === 'line') { const to = await pickLine(c, `把 ${ids.length} 张移到`); if (to === null) return; await op({ op: 'moveItems', ids, lineId: to }); toast('已移过去'); }
+      else if (b === 'move') { const to = await pickChar(`把 ${ids.length} 张改绑到`, c.id); if (!to) return; await op({ op: 'moveItems', ids, charId: to.id }); toast(`已改绑到 ${to.name}`); }
+      else if (b === 'fav') { await op({ op: 'moveItems', ids, fav: 1 }); toast('已收藏'); }
+      else if (b === 'del') { if (!(await askYes(`删除这 ${ids.length} 张？`, '删除'))) return; await op({ op: 'delItems', ids }); toast('已删除'); }
       sel = null; draw();
     }
   });
@@ -411,6 +412,14 @@ function renderChat(text, it, c) {
 }
 
 /* ---------- 通用：选择、弹窗、看图 ---------- */
+function askText(title, val) { return new Promise(res => {
+  const mk = document.createElement('div'); mk.className = 'mask';
+  mk.innerHTML = `<div class="sheet"><h3>${esc(title)}</h3><input class="ti" value="${esc(val || '')}"><div style="display:flex;gap:10px;margin-top:12px"><button class="pill ghost" data-x style="margin:0">取消</button><button class="pill" data-ok style="margin:0">确定</button></div></div>`;
+  const inp = mk.querySelector('input'); const end = v => { mk.remove(); res(v); };
+  mk.onclick = e => { if (e.target === mk || e.target.closest('[data-x]')) end(null); else if (e.target.closest('[data-ok]')) end(inp.value); };
+  inp.onkeydown = e => { if (e.key === 'Enter') end(inp.value); };
+  document.body.appendChild(mk); setTimeout(() => inp.focus(), 50); }); }
+function askYes(msg, okText) { return new Promise(res => { let done = false; sheet(msg, [[okText || '确定', () => { done = true; res(true); }, 'red']]); const mk = [...document.querySelectorAll('.mask')].pop(); new MutationObserver((_, o) => { if (!document.body.contains(mk)) { o.disconnect(); setTimeout(() => { if (!done) res(false); }, 0); } }).observe(document.body, { childList: true }); }); }
 function sheet(title, opts) {
   const mk = document.createElement('div'); mk.className = 'mask';
   mk.innerHTML = `<div class="sheet"><h3>${esc(title)}</h3>${opts.map((o, i) => `<div class="opt ${o[2] || ''}" data-o="${i}">${esc(o[0])}</div>`).join('')}<div class="opt" style="color:#999;border:0;text-align:center">取消</div></div>`;
@@ -459,11 +468,11 @@ function viewer(list, idx, after) {
     if (e.target.closest('[data-vx]')) return history.back();
     const a = e.target.closest('[data-v]')?.dataset.v; if (!a) return; const o = list[i]; const c = CH.find(x => x.id === o.charId);
     if (a === 'fav') { const nf = o.fav ? 0 : 1; await op({ op: 'setItem', id: o.id, fav: nf }); toast(nf ? '已收藏' : '已取消收藏'); }
-    else if (a === 'tag') { const t = prompt('标签（空格隔开，比如：甜 虐 名场面）', (o.tags || []).join(' ')); if (t === null) return; await op({ op: 'setItem', id: o.id, tags: t.split(/[\s,，]+/).filter(Boolean) }); toast('标签已保存'); }
+    else if (a === 'tag') { const t = await askText('标签（空格隔开，比如：甜 虐 名场面）', (o.tags || []).join(' ')); if (t === null) return; await op({ op: 'setItem', id: o.id, tags: t.split(/[\s,，]+/).filter(Boolean) }); toast('标签已保存'); }
     else if (a === 'line') { if (!c) return; const to = await pickLine(c, '移到哪条线'); if (to === null) return; await op({ op: 'moveItem', id: o.id, lineId: to }); toast('已移过去'); }
     else if (a === 'move') { const to = await pickChar('改绑到', o.charId); if (!to) return; await op({ op: 'moveItem', id: o.id, charId: to.id }); toast(`已改绑到 ${to.name}`); }
     else if (a === 'dl') { download(o); toast('已开始下载原图'); return; }
-    else if (a === 'del') { if (!confirm('删除这张？')) return; await delItem(o); list.splice(i, 1); toast('已删除'); }
+    else if (a === 'del') { if (!(await askYes('删除这张？', '删除'))) return; await op({ op: 'delItems', ids: [o.id] }); list.splice(i, 1); toast('已删除'); }
     list = list.map(x => IT.find(y => y.id === x.id) || x); draw();
   };
   draw();
@@ -521,8 +530,8 @@ $('#fin').onchange = async e => {
     if (/\.jsonl$/i.test(f.name)) { let n = ''; try { n = JSON.parse((await f.text()).split('\n')[0]).character_name || ''; } catch { } if (n) { await upload({ type: 'chat', char: n, name: n, filename: f.name, mime: 'application/jsonl' }, f); continue; } }
     plain.push(f); }
   if (plain.length) {
-    if (!char) char = prompt(`${plain.length} 个文件是哪个角色的？`, '') || '';
-    const av = plain.every(isImg) && confirm('这些图片是头像吗？（取消 = 截图）');
+    if (!char) char = await askText(`${plain.length} 个文件是哪个角色的？`, '') || '';
+    const av = plain.every(isImg) && await askYes('这些图片是头像吗？', '是头像');
     for (const f of plain) await upload({ type: isImg(f) ? (av ? 'avatar' : 'shot') : 'chat', char, filename: f.name, mime: f.type || 'text/plain' }, f);
   }
   await load(); toast(`已添加 ${fs.length} 个`); render();
