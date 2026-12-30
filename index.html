@@ -250,6 +250,21 @@ const IC = {
   starf: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 3.8l2.5 5.2 5.6.7-4.1 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4.1-3.9 5.6-.7z"/></svg>',
   tag: '<svg viewBox="0 0 24 24"><path d="M3.5 12.5V4h8.5l8.5 8.5-8 8z"/><circle cx="8" cy="8.5" r="1.4"/></svg>',
 };
+async function changeCover(c, redraw) {
+  const pics = IT.filter(i => i.charId === c.id && (i.type === 'avatar' || (i.type === 'card' && i.mime.startsWith('image')))).sort((a, b) => b.at - a.at);
+  const mk = document.createElement('div'); mk.className = 'mask';
+  mk.innerHTML = `<div class="sheet"><h3>换头像</h3><div class="thumbs av">${pics.map((p, k) => `<img data-k="${k}" src="${fileUrl(p.id)}${p.type === 'card' ? '&t=1' : ''}">`).join('')}</div><button class="pill" data-up>从手机里选一张</button><div class="opt" style="color:#999;border:0;text-align:center">取消</div></div>`;
+  document.body.appendChild(mk);
+  mk.onclick = async e => {
+    const k = e.target.dataset.k;
+    if (k !== undefined) { mk.remove(); await op({ op: 'setCover', id: c.id, item: pics[+k].id }); c.cover = pics[+k].id; redraw(); toast('头像已换'); }
+    else if (e.target.closest('[data-up]')) { mk.remove(); const fs = await pickFiles('image/*'); if (!fs.length) return; toast('正在上传…');
+      await upload({ type: 'avatar', char: c.name, filename: fs[0].name, mime: fs[0].type }, fs[0]); await load();
+      const it = IT.filter(i => i.charId === c.id && i.type === 'avatar').sort((a, b) => b.at - a.at)[0];
+      if (it) { await op({ op: 'setCover', id: c.id, item: it.id }); c.cover = it.id; } redraw(); toast('头像已换'); }
+    else if (e.target === mk || e.target.classList.contains('opt')) mk.remove();
+  };
+}
 /* 角色页：分线一格一格，点进去看 */
 function bigPage(title, rightHtml) {
   const m = document.createElement('div'); m.className = 'sub';
@@ -269,18 +284,20 @@ async function openChar(cid) {
   const m = bigPage(c.name, `<button class="pl" id="mg">管理</button><button class="rb dark" id="ad"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>`);
   const box = m.querySelector('.page');
   m.querySelector('#mg').onclick = () => sheet(c.name, [
+    ['换头像（外面和分线一起换）', () => changeCover(c, draw)],
     ['改名', async () => { const n = await askText('角色名', c.name); if (n && n.trim()) { await op({ op: 'renameChar', id: c.id, name: n.trim() }); c.name = n.trim(); draw(); toast('已改'); } }],
     ['合并到另一个角色', async () => { const to = await pickChar('合并到', c.id); if (!to) return; await op({ op: 'mergeChar', id: c.id, to: to.id }); history.back(); toast('已合并'); }],
     ['删除这个角色和全部内容', async () => { if (!(await askYes(`删除「${c.name}」和它的所有卡、截图、头像？`, '确定'))) return; await op({ op: 'delChar', id: c.id }); history.back(); toast('已删除'); }, 'red'],
   ]);
   m.querySelector('#ad').onclick = async () => { const lid = await pickLine(c, '存到哪条线'); if (lid === null) return; const l = LN.find(x => x.id === lid); addShots(c, l ? l.name : '', draw); };
   const shotsOf = lid => IT.filter(i => i.charId === c.id && (i.lineId || '') === lid && i.type === 'shot').sort((a, b) => a.at - b.at);
-  function draw() {
+  async function draw() {
+    const cv = await coverOf(c);
     const lines = LN.filter(l => l.charId === c.id);
     const tiles = (shotsOf('').length ? [{ id: '', name: '主线', main: 1 }] : []).concat(lines);
     box.innerHTML = `<div class="bt"><h1>${esc(c.name)}</h1><span>分线 · ${lines.length}</span></div>
       <div class="arch" id="ar">档案 ›</div>
-      <div class="lt" id="lt">${tiles.map(l => { const sh = shotsOf(l.id); return `<div class="tl" data-l="${l.id}" ${l.main ? '' : 'data-drag="1"'}><div class="tc" ${sh.length ? `style="background-image:url(${fileUrl(sh[sh.length - 1].id)})"` : ''}></div><b>${esc(l.name)}</b><i>${sh.length} 张</i></div>`; }).join('')}
+      <div class="lt" id="lt">${tiles.map(l => { const sh = shotsOf(l.id); return `<div class="tl" data-l="${l.id}" ${l.main ? '' : 'data-drag="1"'}><div class="tc" ${cv ? `style="background-image:url(${cv})"` : ''}></div><b>${esc(l.name)}</b><i>${sh.length} 张</i></div>`; }).join('')}
         <div class="tl" id="nl"><div class="tc add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div><b>新建分线</b><i>&nbsp;</i></div></div>
       ${lines.length > 1 ? '<div class="lh">长按分线可以拖动排序</div>' : ''}`;
     box.querySelector('#ar').onclick = () => openArchive(c);
