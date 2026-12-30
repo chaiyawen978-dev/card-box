@@ -231,7 +231,7 @@ function drawStory(sv, c, redraw) {
   const all = [[{ id: '', name: '主线' }, 0], ...order];
   const shotsOf = lid => IT.filter(i => i.charId === c.id && (i.lineId || '') === lid && i.type === 'shot').sort((a, b) => a.at - b.at);
   sv.innerHTML = all.map(([l, d]) => `<div class="sec" data-l="${l.id}" style="cursor:pointer;${d ? `padding-left:${Math.min(d, 4) * 12}px` : ''}"><b>${esc(l.name)}</b>${shotsOf(l.id).length} 张<span style="flex:1"></span><span class="ar">›</span></div><div class="thumbs" data-t="${l.id}" style="${d ? `padding-left:${Math.min(d, 4) * 12}px` : ''}"></div>`).join('')
-    + `<button class="pill ghost" id="nl">新建分线</button><div class="hint">发截图给机器人时配文写「${esc(c.name)} 线 分线名」，会自动放进那条线。</div>`;
+    + `<button class="pill ghost" id="nl">新建分线</button><div class="hint">发截图时配文写「${esc(c.name)} if线」或「${esc(c.name)} 线 if线」就会放进那条线；配文单独发一条也行，会把前后 3 分钟的图归过去。</div>`;
   all.forEach(([l]) => { const el = sv.querySelector(`[data-t="${l.id}"]`); const it = shotsOf(l.id); if (it.length) fillThumbs(el, it); else el.innerHTML = '<div style="color:#ccc;font-size:12px;grid-column:1/-1">还没有截图</div>'; });
   sv.querySelectorAll('.sec[data-l]').forEach(el => el.onclick = () => openLine(c, el.dataset.l));
   sv.querySelector('#nl').onclick = async () => { const name = prompt('分线名字'); if (!name || !name.trim()) return; const from = await pickLine(c, '从哪条线分出'); if (from === null) return; await op({ op: 'addLine', charId: c.id, name: name.trim(), parentId: from }); redraw(); };
@@ -326,7 +326,7 @@ function renderSet(pg) {
 · 截图：配文写角色名，比如「迟宵」
 · 头像：配文「头像 迟宵」
 · 聊天记录：酒馆导出的 jsonl / txt，或直接粘贴文字（第一行写角色名）
-· 分线：配文加「线 名字」，比如「迟宵 线 if线」
+· 分线：配文写「迟宵 if线」或「迟宵 线 if线」，单独发一条也行
 · 发「网页」拿专属链接</div>
     `;
   $('#s-sync').onclick = async () => { await refresh(); render(); toast('已刷新'); };
