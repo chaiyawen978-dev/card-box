@@ -66,6 +66,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .tl.lift{transform:scale(1.08);opacity:.85}
 .lh{text-align:center;color:#aaa;font-size:13px;margin:26px 0 8px}
 .day{font-size:12px;color:#999;margin:16px 0 8px}
+.sum{background:#f6f6f8;border-radius:16px;padding:14px 16px;margin:4px 0 6px}.sum1{display:flex;align-items:baseline;gap:6px}.sum1 b{font-size:30px;font-weight:800}.sum1 span{font-size:14px;color:#666}.sum2{font-size:12.5px;color:#999;margin-top:2px}.sum3{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.sum3 span{font-size:12px;background:#fff;border-radius:10px;padding:3px 9px;color:#555}
 .lg{padding:12px 0;border-bottom:1px solid #f3f3f3}
 .lg1{display:flex;gap:8px;align-items:baseline;font-size:12.5px;color:#999}.lg1 b{font-size:15px;color:#111}
 .lgt{font-size:14.5px;margin-top:4px;white-space:pre-wrap;word-break:break-word}.lgt.mute{color:#bbb;font-size:13px}
@@ -220,7 +221,9 @@ async function render() {
     const all = log.concat(old).sort((a, b) => b.at - a.at);
     if (!all.length) { pg._h = ''; pg.innerHTML = '<div class="empty">还没有发卡记录<br>以后发给机器人的每一条都会记在这里</div>'; return; }
     const what = it => it ? (it.type === 'card' ? `角色卡《${it.name || ''}》` : it.type === 'chat' ? '聊天记录' : it.type === 'avatar' ? '头像' : '截图') : '';
-    let day = '', html = '';
+    const nShot = IT.filter(i => i.type === 'shot').length, nCard = IT.filter(i => i.type === 'card').length, nAv = IT.filter(i => i.type === 'avatar').length, nChat = IT.filter(i => i.type === 'chat').length;
+    const perChar = CH.map(c => [c.name, IT.filter(i => i.charId === c.id && i.type === 'shot').length]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+    let day = '', html = `<div class="sum"><div class="sum1"><b>${nShot}</b><span>张酒馆截图</span></div><div class="sum2">角色卡 ${nCard} · 头像 ${nAv} · 聊天记录 ${nChat} · 一共发了 ${log.length} 次</div>${perChar.length ? `<div class="sum3">${perChar.map(([n, k]) => `<span>${esc(n)} ${k}</span>`).join('')}</div>` : ''}</div>`;
     all.forEach((e, k) => {
       const d = new Date(e.at), dk = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
       if (dk !== day) { day = dk; html += `<div class="day">${dk}</div>`; }
