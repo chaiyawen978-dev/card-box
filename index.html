@@ -291,20 +291,32 @@ async function openChar(cid) {
   ]);
   m.querySelector('#ad').onclick = async () => { const lid = await pickLine(c, '存到哪条线'); if (lid === null) return; const l = LN.find(x => x.id === lid); addShots(c, l ? l.name : '', draw); };
   const shotsOf = lid => IT.filter(i => i.charId === c.id && (i.lineId || '') === lid && i.type === 'shot').sort((a, b) => a.at - b.at);
+  let seg = 'card';
   async function draw() {
     const cv = await coverOf(c);
     const lines = LN.filter(l => l.charId === c.id);
-    const tiles = (shotsOf('').length ? [{ id: '', name: '主线', main: 1 }] : []).concat(lines);
-    box.innerHTML = `<div class="bt"><h1>${esc(c.name)}</h1><span>分线 · ${lines.length}</span></div>
-      <div class="arch" id="ar">档案 ›</div>
-      <div class="lt" id="lt">${tiles.map(l => { const sh = shotsOf(l.id); return `<div class="tl" data-l="${l.id}" ${l.main ? '' : 'data-drag="1"'}><div class="tc" ${cv ? `style="background-image:url(${cv})"` : ''}></div><b>${esc(l.name)}</b><i>${sh.length} 张</i></div>`; }).join('')}
+    box.innerHTML = `<div class="hero" style="margin-top:8px"><div class="cv" style="${cv ? `background-image:url(${cv})` : ''}"></div><div><div class="n">${esc(c.name)}</div><div class="s">卡 ${cnt(c.id, 'card')} · 分线 ${lines.length} · 截图 ${cnt(c.id, 'shot')} · 头像 ${cnt(c.id, 'avatar')}</div></div></div>
+      <div class="seg">${[['card', '角色卡'], ['story', '剧情分线'], ['avatar', '头像']].map(([k, n]) => `<button data-s="${k}" class="${seg === k ? 'on' : ''}">${n}</button>`).join('')}</div><div id="sv"></div>`;
+    box.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { seg = b.dataset.s; draw(); });
+    const sv = box.querySelector('#sv');
+    if (seg === 'card') {
+      const cards = IT.filter(i => i.charId === c.id && i.type === 'card').sort((a, b) => b.at - a.at);
+      sv.innerHTML = cards.length ? cards.map((it, i) => `<div class="row" data-i="${i}"><div class="t"><div class="n">${esc(it.name || c.name)}${i === 0 ? '<span style="color:#5865F2;font-size:11px;margin-left:6px">最新</span>' : ''}</div><div class="s">${fmt(it.at)} · ${it.mime === 'image/png' ? 'PNG' : 'JSON'} · ${(it.size / 1024 / 1024).toFixed(1)} MB</div></div><span class="ar">›</span></div>`).join('') : '<div class="empty">还没有角色卡</div>';
+      sv.querySelectorAll('[data-i]').forEach(el => el.onclick = () => cardMenu(cards[+el.dataset.i], c, draw));
+    } else if (seg === 'avatar') {
+      const avs = IT.filter(i => i.charId === c.id && i.type === 'avatar').sort((a, b) => b.at - a.at);
+      if (!avs.length) { sv.innerHTML = '<div class="empty">还没有头像<br>发图时配文写「头像 ' + esc(c.name) + '」</div>'; return; }
+      sv.innerHTML = '<div class="thumbs av"></div>'; fillThumbs(sv.firstChild, avs);
+    } else {
+      const tiles = (shotsOf('').length ? [{ id: '', name: '主线', main: 1 }] : []).concat(lines);
+      sv.innerHTML = `<div class="lt" id="lt">${tiles.map(l => `<div class="tl" data-l="${l.id}" ${l.main ? '' : 'data-drag="1"'}><div class="tc" ${cv ? `style="background-image:url(${cv})"` : ''}></div><b>${esc(l.name)}</b><i>${shotsOf(l.id).length} 张</i></div>`).join('')}
         <div class="tl" id="nl"><div class="tc add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div><b>新建分线</b><i>&nbsp;</i></div></div>
-      ${lines.length > 1 ? '<div class="lh">长按分线可以拖动排序</div>' : ''}`;
-    box.querySelector('#ar').onclick = () => openArchive(c);
-    box.querySelector('#nl').onclick = async () => { const name = await askText('分线名字'); if (!name || !name.trim()) return; await op({ op: 'addLine', charId: c.id, name: name.trim(), parentId: '' }); draw(); };
-    const lt = box.querySelector('#lt');
-    lt.querySelectorAll('.tl[data-l]').forEach(el => { el.onclick = () => { if (el._dragged) return; openLine(c, el.dataset.l); }; });
-    dragSort(lt, async ids => { await op({ op: 'orderLines', charId: c.id, ids }); });
+        ${lines.length > 1 ? '<div class="lh">长按分线可以拖动排序</div>' : ''}`;
+      sv.querySelector('#nl').onclick = async () => { const name = await askText('分线名字'); if (!name || !name.trim()) return; await op({ op: 'addLine', charId: c.id, name: name.trim(), parentId: '' }); draw(); };
+      const lt = sv.querySelector('#lt');
+      lt.querySelectorAll('.tl[data-l]').forEach(el => { el.onclick = () => { if (el._dragged) return; openLine(c, el.dataset.l); }; });
+      dragSort(lt, async ids => { await op({ op: 'orderLines', charId: c.id, ids }); });
+    }
   }
   draw();
 }
