@@ -64,6 +64,35 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .tl.lift{transform:scale(1.08);opacity:.85}
 .lh{text-align:center;color:#aaa;font-size:13px;margin:26px 0 8px}
 .day{font-size:12px;color:#999;margin:16px 0 8px}
+button{border:0;background:none;cursor:pointer}
+.pl.on{background:#111;color:#fff}
+.chips{display:flex;gap:16px;overflow-x:auto;margin:6px -16px 10px;padding:2px 16px 6px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;font-size:15px;color:#aaa;white-space:nowrap;padding:0}.chips button.on{color:#111;font-weight:800}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin:0 -16px}
+.cell{position:relative;aspect-ratio:1;background:#f2f2f4;overflow:hidden;cursor:pointer}
+.cell img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.cell .st{position:absolute;left:5px;bottom:3px;color:#fff;font-size:12px;font-style:normal;text-shadow:0 0 3px rgba(0,0,0,.6)}
+.sel .cell:after{content:"";position:absolute;right:6px;top:6px;width:20px;height:20px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.15)}
+.sel .cell.picked:after{background:#fff;border-color:#fff;box-shadow:inset 0 0 0 4px #111}
+.selbar{position:fixed;left:0;right:0;bottom:0;z-index:25;background:#fff;border-top:1px solid #f0f0f0;display:flex;padding:4px 6px calc(4px + env(safe-area-inset-bottom))}
+.selbar button,.vw .ff button{flex:1 0 auto;min-width:56px;height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:inherit}
+.selbar button svg,.vw .ff button svg{width:20px;height:20px}
+.selbar .dng{color:#e5484d}
+.vw{position:fixed;inset:0;z-index:60;background:#000;color:#fff;display:flex;flex-direction:column}
+.vw .fh{flex:none;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 12px 6px}
+.vw .fh b{flex:1;text-align:center;font-size:16px;font-weight:800}
+.vw .rb{background:rgba(255,255,255,.14);color:#fff}
+.vw .stage{flex:1;position:relative;overflow:hidden;touch-action:pan-y}
+.vw .track{position:absolute;inset:0;display:flex;transition:transform .25s}
+.vw .slide{flex:none;width:100%;height:100%;display:flex;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.vw .slide.zoom{touch-action:pan-x pan-y}
+.vw .slide img{width:100%;height:auto;margin:auto;flex:none;max-width:none}
+.vw .vinfo{font-size:12px;color:rgba(255,255,255,.6);padding:6px 16px 0;text-align:center}
+.vw .vnote{padding:6px 14px 2px}.vw .vnote input{width:100%;border:0;outline:none;border-radius:12px;padding:11px 13px;background:rgba(255,255,255,.12);color:#fff;font-size:14px}.vw .vnote input::placeholder{color:rgba(255,255,255,.5)}
+.vw .ff{flex:none;display:flex;padding:4px 6px calc(4px + env(safe-area-inset-bottom));overflow-x:auto}
+.vw .ff .dng{color:#ff6b5e}
+.vw.bare .fh,.vw.bare .vinfo,.vw.bare .vnote,.vw.bare .ff{display:none}
+@media (display-mode: fullscreen),(display-mode: standalone){.vw .fh{padding-top:10px}}
 img.full{width:100%;display:block;border-radius:12px;margin-bottom:10px;background:#f4f4f6;min-height:120px;cursor:pointer}
 .sub{position:fixed;inset:0;z-index:20;background:#fff;overflow-y:auto;animation:slin .22s ease;padding-bottom:calc(30px + env(safe-area-inset-bottom))}
 @keyframes slin{from{transform:translateX(30%);opacity:.4}to{transform:none;opacity:1}}
@@ -163,22 +192,24 @@ async function coverOf(c) {
   const id = c.cover || (IT.find(i => i.charId === c.id && i.type === 'card' && i.mime.startsWith('image')) || IT.find(i => i.charId === c.id && i.type === 'avatar') || {}).id;
   return id ? fileUrl(id) + '&t=1' : '';
 }
+let lastHTML = '';
+function setPg(pg, html) { if (pg._h === html) return false; pg._h = html; pg.innerHTML = html; return true; }
 async function render() {
   $('#ttl').textContent = TT[TAB]; const pg = $('#pg');
   
   if (TAB === 'chars') {
     const list = CH.filter(c => cnt(c.id)).sort((a, b) => Math.max(0, ...IT.filter(i => i.charId === b.id).map(i => i.at)) - Math.max(0, ...IT.filter(i => i.charId === a.id).map(i => i.at)));
-    if (!list.length) { pg.innerHTML = '<div class="empty">还没有角色<br>把角色卡发给 QQ 机器人，回来这里就会自动收进来</div>'; return; }
-    pg.innerHTML = `<div class="grid">${list.map(c => `<div class="ch" data-c="${c.id}"><div class="cv" data-cv="${c.id}">${esc(c.name.slice(0, 1))}</div><div class="nm">${esc(c.name)}</div><div class="ct">${[cnt(c.id, 'card') && `卡 ${cnt(c.id, 'card')}`, cnt(c.id, 'chat') && `剧情 ${cnt(c.id, 'chat')}`, cnt(c.id, 'shot') && `截图 ${cnt(c.id, 'shot')}`].filter(Boolean).join(' · ')}</div></div>`).join('')}</div>`;
+    if (!list.length) { pg._h = ''; pg.innerHTML = '<div class="empty">还没有角色<br>把角色卡发给 QQ 机器人，回来这里就会自动收进来</div>'; return; }
+    const cvs = {}; for (const c of list) cvs[c.id] = await coverOf(c);
+    if (!setPg(pg, `<div class="grid">${list.map(c => `<div class="ch" data-c="${c.id}"><div class="cv" data-cv="${c.id}" ${cvs[c.id] ? `style="background-image:url(${cvs[c.id]})"` : ''}>${cvs[c.id] ? '' : esc(c.name.slice(0, 1))}</div><div class="nm">${esc(c.name)}</div><div class="ct">${[cnt(c.id, 'card') && `卡 ${cnt(c.id, 'card')}`, cnt(c.id, 'chat') && `剧情 ${cnt(c.id, 'chat')}`, cnt(c.id, 'shot') && `截图 ${cnt(c.id, 'shot')}`].filter(Boolean).join(' · ')}</div></div>`).join('')}</div>`)) return;
     pg.querySelectorAll('[data-c]').forEach(el => el.onclick = () => openChar(el.dataset.c));
-    for (const c of list) { const u = await coverOf(c); const el = pg.querySelector(`[data-cv="${c.id}"]`); if (u && el) { el.style.backgroundImage = `url(${u})`; el.textContent = ''; } }
   } else if (TAB === 'shots' || TAB === 'avatars') {
     const ty = TAB === 'shots' ? 'shot' : 'avatar';
     const list = CH.filter(c => cnt(c.id, ty));
-    if (!list.length) { pg.innerHTML = `<div class="empty">还没有${TT[TAB]}<br>发图片给机器人时配文写角色名${ty === 'avatar' ? '，前面加「头像」' : ''}</div>`; return; }
-    pg.innerHTML = list.map(c => `<div class="sec"><b>${esc(c.name)}</b>${cnt(c.id, ty)} 张</div><div class="thumbs ${ty === 'avatar' ? 'av' : ''}" data-g="${c.id}"></div>`).join('');
+    if (!list.length) { pg._h = ''; pg.innerHTML = `<div class="empty">还没有${TT[TAB]}<br>发图片给机器人时配文写角色名${ty === 'avatar' ? '，前面加「头像」' : ''}</div>`; return; }
+    if (!setPg(pg, list.map(c => `<div class="sec"><b>${esc(c.name)}</b>${cnt(c.id, ty)} 张</div><div class="thumbs ${ty === 'avatar' ? 'av' : ''}" data-g="${c.id}" data-n="${IT.filter(i => i.charId === c.id && i.type === ty).map(i => i.id).join()}"></div>`).join(''))) return;
     for (const c of list) fillThumbs(pg.querySelector(`[data-g="${c.id}"]`), IT.filter(i => i.charId === c.id && i.type === ty).sort((a, b) => b.at - a.at));
-  } else renderSet(pg);
+  } else { pg._h = ''; renderSet(pg); }
 }
 /* 按时间顺序，按天分组，方便往回找 */
 function fillByDay(box, items) {
@@ -203,8 +234,19 @@ function subpage(title, right = '') {
   m.querySelector('.bk').onclick = () => history.back();
   document.body.appendChild(m); history.pushState({ sub: 1 }, ''); return m;
 }
-window.addEventListener('popstate', () => { const s = [...document.querySelectorAll('.sub')].pop(); if (s) { s.remove(); render(); } });
+window.addEventListener('popstate', () => { const vw = document.getElementById('viewer'); if (vw) { vw._close(); return; } const s = [...document.querySelectorAll('.sub')].pop(); if (s) { s.remove(); render(); } });
 
+const IC = {
+  back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
+  del: '<svg viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/></svg>',
+  dl: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/></svg>',
+  move: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.3"/><path d="M3.5 19c.9-3 3-4.6 5.5-4.6M15 13h6M18 10l3 3-3 3"/></svg>',
+  star: '<svg viewBox="0 0 24 24"><path d="M12 3.8l2.5 5.2 5.6.7-4.1 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4.1-3.9 5.6-.7z"/></svg>',
+  starf: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 3.8l2.5 5.2 5.6.7-4.1 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4.1-3.9 5.6-.7z"/></svg>',
+  tag: '<svg viewBox="0 0 24 24"><path d="M3.5 12.5V4h8.5l8.5 8.5-8 8z"/><circle cx="8" cy="8.5" r="1.4"/></svg>',
+};
 /* 角色页：分线一格一格，点进去看 */
 function bigPage(title, rightHtml) {
   const m = document.createElement('div'); m.className = 'sub';
@@ -306,25 +348,56 @@ function drawStory(sv, c, redraw) {
   sv.querySelectorAll('.sec[data-l]').forEach(el => el.onclick = () => openLine(c, el.dataset.l));
   sv.querySelector('#nl').onclick = async () => { const name = prompt('分线名字'); if (!name || !name.trim()) return; const from = await pickLine(c, '从哪条线分出'); if (from === null) return; await op({ op: 'addLine', charId: c.id, name: name.trim(), parentId: from }); redraw(); };
 }
+/* 分线里面：同剧情线那页——三列格子，全部/收藏/排序，选择后批量处理 */
+let LSORT = localStorage.getItem('cb-sort') || 'old';
 async function openLine(c, lid) {
-  const l = LN.find(x => x.id === lid); const name = l ? l.name : '主线';
-  const m = bigPage(name, `${l ? '<button class="pl" id="mg">管理</button>' : ''}<button class="rb dark" id="ad"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>`);
-  const box = m.querySelector('.page');
+  const m = bigPage('', '');
+  const box = m.querySelector('.page'); const hd = m.querySelector('.bh');
+  let filt = 'all', sel = null, q = '';
+  const L = () => LN.find(x => x.id === lid);
+  const list = () => { let a = IT.filter(i => i.charId === c.id && (i.lineId || '') === lid && i.type === 'shot');
+    if (filt === 'fav') a = a.filter(i => i.fav); else if (filt.startsWith('t:')) a = a.filter(i => (i.tags || []).includes(filt.slice(2)));
+    if (q) a = a.filter(i => (i.note || '').includes(q) || (i.tags || []).some(t => t.includes(q)));
+    return a.sort((x, y) => LSORT === 'new' ? y.at - x.at : x.at - y.at); };
   const draw = () => {
-    const shots = IT.filter(i => i.charId === c.id && (i.lineId || '') === lid && i.type === 'shot').sort((a, b) => a.at - b.at);
-    box.innerHTML = `<div class="bt"><h1>${esc(l ? l.name : name)}</h1><span>${esc(c.name)} · ${shots.length} 张</span></div><div id="ls"></div>`;
-    const ls = box.querySelector('#ls');
-    if (!shots.length) { ls.innerHTML = '<div class="empty">这条线还没有截图<br>点右上角 + 添加，或发给机器人时写「' + esc(c.name) + ' ' + esc(name) + '」</div>'; return; }
-    let day = '';
-    shots.forEach((it, i) => { const d = new Date(it.at), k = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
-      if (k !== day) { day = k; const h = document.createElement('div'); h.className = 'day'; h.textContent = k; ls.appendChild(h); }
-      const im = document.createElement('img'); im.className = 'full'; im.loading = 'lazy'; im.src = fileUrl(it.id); im.onclick = () => viewer(shots, i); ls.appendChild(im); });
+    const l = L(); const name = l ? l.name : '主线'; const all = IT.filter(i => i.charId === c.id && (i.lineId || '') === lid && i.type === 'shot');
+    const tags = [...new Set(all.flatMap(i => i.tags || []))];
+    hd.innerHTML = `<button class="rb bk">${IC.back}</button><span style="flex:1"></span>` + (sel ? `<button class="pl" data-a="all">全选</button><button class="pl on" data-a="done">完成</button>`
+      : `<button class="rb" data-a="search">${IC.search}</button><button class="pl" data-a="sort">排序</button><button class="pl" data-a="sel">选择</button><button class="rb dark" data-a="add">${IC.plus}</button>`);
+    hd.querySelector('.bk').onclick = () => history.back();
+    const items = list();
+    box.innerHTML = `<div class="bt"><h1>${esc(c.name)}</h1><span>${esc(name)} · ${all.length}</span></div>
+      <div class="chips"><button data-p="1" style="color:#111">档案 ›</button><button class="${filt === 'all' ? 'on' : ''}" data-f="all">全部</button><button class="${filt === 'fav' ? 'on' : ''}" data-f="fav">收藏</button>${tags.map(t => `<button class="${filt === 't:' + t ? 'on' : ''}" data-f="t:${esc(t)}">#${esc(t)}</button>`).join('')}<button data-a="sort" style="color:#111">${LSORT === 'new' ? '新→旧' : '旧→新'} ▾</button>${l ? '<button data-a="lm" style="color:#111">管理</button>' : ''}</div>
+      ${q ? `<div class="hint" style="margin:0 0 8px">搜索「${esc(q)}」 · <span data-a="clr" style="color:#5865F2">清除</span></div>` : ''}
+      ${items.length ? `<div class="g3 ${sel ? 'sel' : ''}">${items.map((it, k) => `<div class="cell ${sel && sel.has(it.id) ? 'picked' : ''}" data-k="${k}"><img loading="lazy" src="${fileUrl(it.id)}">${it.fav ? '<i class="st">★</i>' : ''}</div>`).join('')}</div>`
+        : `<div class="empty">${filt === 'all' && !q ? '这条线还没有截图<br>点右上角 + 添加，或发给机器人时写「' + esc(c.name) + ' ' + esc(name) + '」' : '没有符合的截图'}</div>`}
+      ${sel ? `<div class="selbar"><button data-b="line">${IC.move}<span>移到线</span></button><button data-b="move">${IC.move}<span>改绑</span></button><button data-b="fav">${IC.star}<span>收藏</span></button><button data-b="del" class="dng">${IC.del}<span>删除${sel.size ? sel.size : ''}</span></button></div>` : ''}`;
+    box.querySelectorAll('[data-k]').forEach(el => el.onclick = () => { const it = items[+el.dataset.k]; if (sel) { sel.has(it.id) ? sel.delete(it.id) : sel.add(it.id); draw(); } else viewer(items, +el.dataset.k, draw); });
+    box.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filt = b.dataset.f; draw(); });
+    const pb = box.querySelector('[data-p]'); if (pb) pb.onclick = () => openArchive(c);
   };
-  if (l) m.querySelector('#mg').onclick = () => sheet(l.name, [
-    ['改名', async () => { const n = prompt('分线名字', l.name); if (n && n.trim()) { await op({ op: 'renameLine', id: l.id, name: n.trim() }); l.name = n.trim(); draw(); } }],
-    ['删除这条线（截图移回主线）', async () => { if (!confirm('删除这条分线？里面的截图会移回主线。')) return; await op({ op: 'delLine', id: l.id }); history.back(); }, 'red'],
-  ]);
-  m.querySelector('#ad').onclick = () => addShots(c, l ? l.name : '', draw);
+  m.addEventListener('click', async e => {
+    const a = e.target.closest('[data-a]')?.dataset.a, b = e.target.closest('[data-b]')?.dataset.b; const l = L();
+    if (a === 'search') { const t = prompt('搜备注或标签', q); if (t !== null) { q = t.trim(); draw(); } }
+    else if (a === 'clr') { q = ''; draw(); }
+    else if (a === 'sort') { LSORT = LSORT === 'new' ? 'old' : 'new'; localStorage.setItem('cb-sort', LSORT); draw(); }
+    else if (a === 'sel') { sel = new Set(); draw(); }
+    else if (a === 'done') { sel = null; draw(); }
+    else if (a === 'all') { const ids = list().map(i => i.id); sel = sel.size === ids.length ? new Set() : new Set(ids); draw(); }
+    else if (a === 'add') addShots(c, l ? l.name : '', draw);
+    else if (a === 'lm' && l) sheet(l.name, [
+      ['改名', async () => { const n = prompt('分线名字', l.name); if (n && n.trim()) { await op({ op: 'renameLine', id: l.id, name: n.trim() }); draw(); } }],
+      ['删除这条线（截图移回主线）', async () => { if (!confirm('删除这条分线？里面的截图会移回主线。')) return; await op({ op: 'delLine', id: l.id }); history.back(); }, 'red'],
+    ]);
+    if (b && sel) {
+      const ids = [...sel]; if (!ids.length) return toast('先选几张');
+      if (b === 'line') { const to = await pickLine(c, `把 ${ids.length} 张移到`); if (to === null) return; for (const id of ids) await op({ op: 'moveItem', id, lineId: to }); toast('已移过去'); }
+      else if (b === 'move') { const to = await pickChar(`把 ${ids.length} 张改绑到`, c.id); if (!to) return; for (const id of ids) await op({ op: 'moveItem', id, charId: to.id }); toast(`已改绑到 ${to.name}`); }
+      else if (b === 'fav') { for (const id of ids) await op({ op: 'setItem', id, fav: 1 }); toast('已收藏'); }
+      else if (b === 'del') { if (!confirm(`删除这 ${ids.length} 张？`)) return; for (const id of ids) await op({ op: 'delItem', id }); toast('已删除'); }
+      sel = null; draw();
+    }
+  });
   draw();
 }
 function renderChat(text, it, c) {
@@ -344,22 +417,55 @@ function sheet(title, opts) {
 }
 function pickLine(c, title) { return new Promise(res => { const ls = [{ id: '', name: '主线' }, ...LN.filter(l => l.charId === c.id)]; let done = false; sheet(title, ls.map(l => [l.name, () => { done = true; res(l.id); }])); const mk = [...document.querySelectorAll('.mask')].pop(); new MutationObserver((_, o) => { if (!document.body.contains(mk)) { o.disconnect(); setTimeout(() => { if (!done) res(null); }, 0); } }).observe(document.body, { childList: true }); }); }
 function pickChar(title, except) { return new Promise(res => { let done = false; sheet(title, CH.filter(x => x.id !== except).map(x => [x.name, () => { done = true; res(x); }])); const mk = [...document.querySelectorAll('.mask')].pop(); new MutationObserver((_, o) => { if (!document.body.contains(mk)) { o.disconnect(); setTimeout(() => { if (!done) res(null); }, 0); } }).observe(document.body, { childList: true }); }); }
-async function viewer(items, i) {
-  const m = document.createElement('div'); m.className = 'lb';
-  const draw = async () => { const it = items[i]; const c = CH.find(x => x.id === it.charId) || {};
-    m.innerHTML = `<img src="${await blobUrl(it.id)}"><div class="x">×</div><div class="bar"><span>${i + 1} / ${items.length}</span><span data-a="mv">移到角色</span><span data-a="ln">移到分线</span><span data-a="del">删除</span></div>`;
-    m.querySelector('.x').onclick = e => { e.stopPropagation(); close(); };
-    m.querySelector('[data-a="ln"]').onclick = async e => { e.stopPropagation(); const cc = CH.find(x => x.id === it.charId); if (!cc) return; const to = await pickLine(cc, '移到哪条线'); if (to === null) return; await op({ op: 'moveItem', id: it.id, lineId: to }); it.lineId = to; toast('已移过去'); };
-    zoomable(m, m.querySelector('img'));
-    m.querySelector('[data-a="mv"]').onclick = async e => { e.stopPropagation(); const to = await pickChar(`从「${c.name || ''}」移到`, it.charId); if (!to) return; await op({ op: 'moveItem', id: it.id, charId: to.id }); it.charId = to.id; toast(`已移到 ${to.name}`); };
-    m.querySelector('[data-a="del"]').onclick = async e => { e.stopPropagation(); if (!confirm('删除这张？')) return; await delItem(it); items.splice(i, 1); if (!items.length) return close(); i = Math.min(i, items.length - 1); draw(); };
+function viewer(list, idx, after) {
+  const v = document.createElement('div'); v.id = 'viewer'; v.className = 'vw'; let i = idx, tapT = 0;
+  document.body.appendChild(v); history.pushState({ vw: 1 }, '');
+  const close = () => { if (!v.isConnected) return; v.remove(); if (after) after(); };
+  v._close = close;
+  function draw() {
+    if (!list.length) { history.back(); return; }
+    i = Math.max(0, Math.min(i, list.length - 1)); const o = list[i], c = CH.find(x => x.id === o.charId) || {}, l = LN.find(x => x.id === o.lineId);
+    v.innerHTML = `<div class="fh"><button class="rb" data-vx>${IC.back}</button><b>${i + 1} / ${list.length}</b><span style="width:44px"></span></div>
+      <div class="stage"><div class="track" style="transform:translateX(-100%)">${[-1, 0, 1].map(d => `<div class="slide">${list[i + d] ? `<img data-k="${d}" src="${fileUrl(list[i + d].id)}" alt="">` : ''}</div>`).join('')}</div></div>
+      <div class="vinfo">${esc(c.name || '未分类')} · ${esc(l ? l.name : '主线')}${(o.tags || []).map(t => ' #' + esc(t)).join('')} · ${fmt(o.at)}</div>
+      ${o.type === 'shot' ? `<div class="vnote"><input data-note placeholder="给这张写一句备注…" value="${esc(o.note || '')}"></div>` : ''}
+      <div class="ff"><button data-v="fav">${o.fav ? IC.starf : IC.star}<span>${o.fav ? '已收藏' : '收藏'}</span></button>${o.type === 'shot' ? `<button data-v="line">${IC.move}<span>移到线</span></button><button data-v="tag">${IC.tag}<span>标签</span></button>` : ''}<button data-v="move">${IC.move}<span>改绑</span></button><button data-v="dl">${IC.dl}<span>下载</span></button><button data-v="del" class="dng">${IC.del}<span>删除</span></button></div>`;
+    const st = v.querySelector('.stage'), tr = v.querySelector('.track'), cur = v.querySelector('[data-k="0"]'), slide = cur && cur.parentNode;
+    let x0 = null, y0 = 0, dx = 0, scale = 1, pinch = null, lastTap = 0, dir = null;
+    const setScale = (ns, cx, cy) => { if (!cur) return; const r = slide.getBoundingClientRect(); const fx = (slide.scrollLeft + cx - r.left) / scale, fy = (slide.scrollTop + cy - r.top) / scale;
+      scale = Math.max(1, Math.min(5, ns)); cur.style.width = scale * 100 + '%'; slide.classList.toggle('zoom', scale > 1.01); slide.scrollLeft = fx * scale - (cx - r.left); slide.scrollTop = fy * scale - (cy - r.top); };
+    st.ontouchstart = e => {
+      if (e.touches.length === 2) { const [a, b] = e.touches; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s: scale }; x0 = null; return; }
+      if (e.touches.length > 2) { x0 = null; return; }
+      clearTimeout(tapT); const now = Date.now(); if (now - lastTap < 280 && cur) { const t = e.touches[0]; setScale(scale > 1.01 ? 1 : 2.5, t.clientX, t.clientY); lastTap = 0; x0 = null; return; } lastTap = now;
+      x0 = scale > 1.01 ? null : e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; dir = null; tr.style.transition = 'none'; };
+    st.ontouchmove = e => {
+      if (pinch && e.touches.length === 2) { e.preventDefault(); const [a, b] = e.touches; setScale(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); return; }
+      if (x0 === null) return; const tx = e.touches[0].clientX - x0, ty = e.touches[0].clientY - y0;
+      if (!dir && Math.hypot(tx, ty) > 8) dir = Math.abs(tx) > Math.abs(ty) ? 'h' : 'v';
+      if (dir === 'h') { e.preventDefault(); dx = tx; tr.style.transform = `translateX(calc(-100% + ${dx}px))`; } };
+    st.ontouchend = e => {
+      if (pinch) { if (e.touches.length < 2) pinch = null; return; }
+      if (x0 === null) return; x0 = null; tr.style.transition = '';
+      if (!dir) tapT = setTimeout(() => v.classList.toggle('bare'), 290);
+      const go = dir === 'h' ? (dx < -60 && list[i + 1] ? 1 : dx > 60 && list[i - 1] ? -1 : 0) : 0;
+      tr.style.transform = `translateX(${-100 - go * 100}%)`;
+      if (go) setTimeout(() => { i += go; draw(); }, 230); };
+    const ni = v.querySelector('[data-note]'); if (ni) ni.onchange = async () => { o.note = ni.value.trim(); await op({ op: 'setItem', id: o.id, note: o.note }); toast('备注已保存'); };
+  }
+  v.onclick = async e => {
+    if (e.target.closest('[data-vx]')) return history.back();
+    const a = e.target.closest('[data-v]')?.dataset.v; if (!a) return; const o = list[i]; const c = CH.find(x => x.id === o.charId);
+    if (a === 'fav') { const nf = o.fav ? 0 : 1; await op({ op: 'setItem', id: o.id, fav: nf }); toast(nf ? '已收藏' : '已取消收藏'); }
+    else if (a === 'tag') { const t = prompt('标签（空格隔开，比如：甜 虐 名场面）', (o.tags || []).join(' ')); if (t === null) return; await op({ op: 'setItem', id: o.id, tags: t.split(/[\s,，]+/).filter(Boolean) }); toast('标签已保存'); }
+    else if (a === 'line') { if (!c) return; const to = await pickLine(c, '移到哪条线'); if (to === null) return; await op({ op: 'moveItem', id: o.id, lineId: to }); toast('已移过去'); }
+    else if (a === 'move') { const to = await pickChar('改绑到', o.charId); if (!to) return; await op({ op: 'moveItem', id: o.id, charId: to.id }); toast(`已改绑到 ${to.name}`); }
+    else if (a === 'dl') { download(o); toast('已开始下载原图'); return; }
+    else if (a === 'del') { if (!confirm('删除这张？')) return; await delItem(o); list.splice(i, 1); toast('已删除'); }
+    list = list.map(x => IT.find(y => y.id === x.id) || x); draw();
   };
-  const close = () => { m.remove(); if (document.fullscreenElement && m._fs) document.exitFullscreen().catch(() => {}); render(); };
-  let sx = 0, multi = false; m.addEventListener('touchstart', e => { if (e.touches.length > 1) multi = true; else if (!m._z || m._z() <= 1.01) { multi = false; sx = e.touches[0].clientX; } }, { passive: true });
-  m.addEventListener('touchend', e => { if (e.touches.length || multi || (m._z && m._z() > 1.01)) return; const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 50 && items.length > 1) { i = (i + (dx < 0 ? 1 : -1) + items.length) % items.length; draw(); } });
-  draw(); document.body.appendChild(m);
+  draw();
 }
-
 /* 看图：双指放大缩小、拖动、双击放大 */
 function zoomable(box, img) {
   let s = 1, x = 0, y = 0, st = null, lastTap = 0;
