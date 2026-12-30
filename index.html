@@ -86,7 +86,6 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
   </div>
 </div>
 <input type="file" id="fin" multiple hidden>
-<input type="file" id="bin" accept=".json" hidden>
 <script>
 'use strict';
 const API = 'https://weiba-card-api-singapore.onrender.com';
@@ -102,63 +101,26 @@ const hk = location.hash.match(/[#&]k=([\w-]+)/);
 if (hk) { localStorage.setItem('cb_k', hk[1]); history.replaceState(null, '', location.pathname); }
 const KEY = localStorage.getItem('cb_k') || '';
 
-/* ---------- 本地数据库 ---------- */
-const DB = {
-  db: null,
-  open() { return new Promise((res, rej) => { const r = indexedDB.open('card-box', 1); r.onupgradeneeded = () => { const d = r.result; for (const s of ['chars', 'items', 'lines', 'blobs']) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, { keyPath: 'id' }); }; r.onsuccess = () => { this.db = r.result; res(); }; r.onerror = () => rej(r.error); }); },
-  tx(s, m = 'readonly') { return this.db.transaction(s, m).objectStore(s); },
-  all(s) { return new Promise(r => { const q = this.tx(s).getAll(); q.onsuccess = () => r(q.result || []); }); },
-  get(s, id) { return new Promise(r => { const q = this.tx(s).get(id); q.onsuccess = () => r(q.result); }); },
-  put(s, v) { return new Promise(r => { const q = this.tx(s, 'readwrite').put(v); q.onsuccess = () => r(); }); },
-  del(s, id) { return new Promise(r => { const q = this.tx(s, 'readwrite').delete(id); q.onsuccess = () => r(); }); },
-};
+/* ---------- 服务器上的收纳库 ---------- */
 let CH = [], IT = [], LN = [];
-async function load() { [CH, IT, LN] = await Promise.all([DB.all('chars'), DB.all('items'), DB.all('lines')]); }
-const urlCache = new Map();
-async function blobUrl(id) { if (urlCache.has(id)) return urlCache.get(id); const b = await DB.get('blobs', id); if (!b) return ''; const u = URL.createObjectURL(b.blob); urlCache.set(id, u); return u; }
-async function blobText(id) { const b = await DB.get('blobs', id); return b ? await b.blob.text() : ''; }
-
-async function charByName(name) {
-  name = String(name || '').trim() || '未分类';
-  let c = CH.find(x => x.name.toLowerCase() === name.toLowerCase());
-  if (!c) { c = { id: uid(), name, at: Date.now() }; CH.push(c); await DB.put('chars', c); }
-  return c;
+async function load() {
+  if (!KEY) return;
+  try { const r = await fetch(`${API}/api/cb/lib?k=${KEY}`); if (r.status === 401) { $('#sync').textContent = '链接失效'; return; } const j = await r.json(); CH = j.chars || []; IT = j.items || []; LN = j.lines || []; } catch { $('#sync').textContent = '连不上'; }
 }
-async function lineByName(charId, name) {
-  name = String(name || '').trim(); if (!name || name === '主线') return '';
-  let l = LN.find(x => x.charId === charId && x.name === name);
-  if (!l) { l = { id: uid(), charId, name, parentId: '', at: Date.now() }; LN.push(l); await DB.put('lines', l); }
-  return l.id;
+const fileUrl = id => `${API}/api/cb/file?k=${KEY}&id=${encodeURIComponent(id)}`;
+async function blobUrl(id) { return fileUrl(id); }
+async function blobText(id) { const r = await fetch(fileUrl(id)); return r.ok ? await r.text() : ''; }
+async function op(body) {
+  const r = await fetch(`${API}/api/cb/op?k=${KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({})); if (!j.ok) { toast('操作失败'); throw new Error('op'); }
+  CH = j.chars || []; IT = j.items || []; LN = j.lines || [];
 }
-async function addItem({ type, char, line, name, filename, mime, at, src }, blob) {
-  const c = await charByName(char);
-  const it = { id: uid(), src: src || '', charId: c.id, type, lineId: await lineByName(c.id, line), name: name || '', filename: filename || '', mime: mime || blob.type || '', at: at || Date.now(), size: blob.size };
-  await DB.put('blobs', { id: it.id, blob }); await DB.put('items', it); IT.push(it);
-  if (type === 'card' && !c.cover) { c.cover = it.id; await DB.put('chars', c); }
-  return it;
+async function upload({ type, char, line, name, filename, mime }, blob) {
+  const q = new URLSearchParams({ k: KEY, type, char: char || '', line: line || '', name: name || '', filename: filename || '', mime: mime || blob.type || 'application/octet-stream' });
+  const r = await fetch(`${API}/api/cb/upload?${q}`, { method: 'POST', body: blob }); if (!r.ok) throw new Error('up');
 }
-
-/* ---------- 从机器人收件箱取 ---------- */
-let syncing = false;
-async function sync(quiet) {
-  if (!KEY || syncing) return; syncing = true;
-  try {
-    const r = await fetch(`${API}/api/q2/inbox?k=${KEY}`); if (r.status === 401) { $('#sync').textContent = '链接失效'; return; }
-    const j = await r.json(); const have = new Set(IT.map(i => i.src).filter(Boolean)); const items = (j.items || []).filter(m => !have.has(m.id)).sort((a, b) => a.at - b.at);
-    if (!items.length) { if (!quiet) toast('没有新的'); return; }
-    $('#sync').textContent = `收取中 0/${items.length}`;
-    const done = [];
-    for (const m of items) {
-      try { const f = await fetch(`${API}/api/q2/file?k=${KEY}&id=${m.id}`); if (!f.ok) { if (f.status === 404) done.push(m.id); continue; }
-        const blob = new Blob([await f.arrayBuffer()], { type: m.mime || '' });
-        await addItem({ type: m.type, char: m.char, line: m.line, name: m.name, filename: m.filename, mime: m.mime, at: m.at, src: m.id }, blob); done.push(m.id);
-        $('#sync').textContent = `收取中 ${done.length}/${items.length}`; } catch { }
-    }
-    if (done.length) await fetch(`${API}/api/q2/ack?k=${KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: done }) });
-    toast(`收进来 ${done.length} 个`); render();
-  } catch { if (!quiet) toast('同步失败'); }
-  finally { syncing = false; setTimeout(() => { if (!syncing) $('#sync').textContent = ''; }, 1500); }
-}
+let lastSig = '';
+async function refresh() { await load(); const sig = IT.length + ':' + IT.map(i => i.id).slice(-3).join(); if (sig !== lastSig) { lastSig = sig; if (!document.querySelector('.sub')) render(); } }
 
 /* ---------- 解析角色卡 ---------- */
 function pngChara(buf) {
@@ -171,7 +133,7 @@ function pngChara(buf) {
   try { const bin = atob(raw); return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)))); } catch { return null; }
 }
 const cardName = o => o && ((o.data && o.data.name) || o.name || o.char_name) || '';
-async function cardData(it) { const b = await DB.get('blobs', it.id); if (!b) return null; if (it.mime === 'image/png') return pngChara(await b.blob.arrayBuffer()); try { return JSON.parse(await b.blob.text()); } catch { return null; } }
+async function cardData(it) { const r = await fetch(fileUrl(it.id)); if (!r.ok) return null; if (it.mime === 'image/png') return pngChara(await r.arrayBuffer()); try { return JSON.parse(await r.text()); } catch { return null; } }
 
 /* ---------- 页面 ---------- */
 let TAB = 'chars';
@@ -218,9 +180,9 @@ async function openChar(cid, seg = 'card') {
   const m = subpage(c.name, `<button class="ib more"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>`);
   const box = m.querySelector('.page');
   m.querySelector('.more').onclick = () => sheet('角色', [
-    ['改名', async () => { const n = prompt('角色名', c.name); if (n && n.trim()) { c.name = n.trim(); await DB.put('chars', c); m.querySelector('h1').textContent = c.name; toast('已改'); } }],
-    ['合并到另一个角色', async () => { const to = await pickChar('合并到', c.id); if (!to) return; for (const it of IT.filter(i => i.charId === c.id)) { it.charId = to.id; await DB.put('items', it); } for (const l of LN.filter(l => l.charId === c.id)) { l.charId = to.id; await DB.put('lines', l); } CH = CH.filter(x => x.id !== c.id); await DB.del('chars', c.id); history.back(); toast('已合并'); }],
-    ['删除这个角色和全部内容', async () => { if (!confirm(`删除「${c.name}」和它的所有卡、剧情、截图、头像？`)) return; for (const it of IT.filter(i => i.charId === c.id)) await delItem(it); for (const l of LN.filter(l => l.charId === c.id)) await DB.del('lines', l.id); LN = LN.filter(l => l.charId !== c.id); CH = CH.filter(x => x.id !== c.id); await DB.del('chars', c.id); history.back(); toast('已删除'); }, 'red'],
+    ['改名', async () => { const n = prompt('角色名', c.name); if (n && n.trim()) { await op({ op: 'renameChar', id: c.id, name: n.trim() }); c.name = n.trim(); m.querySelector('h1').textContent = c.name; toast('已改'); } }],
+    ['合并到另一个角色', async () => { const to = await pickChar('合并到', c.id); if (!to) return; await op({ op: 'mergeChar', id: c.id, to: to.id }); history.back(); toast('已合并'); }],
+    ['删除这个角色和全部内容', async () => { if (!confirm(`删除「${c.name}」和它的所有卡、剧情、截图、头像？`)) return; await op({ op: 'delChar', id: c.id }); history.back(); toast('已删除'); }, 'red'],
   ]);
   const draw = async () => {
     const cv = await coverOf(c);
@@ -247,7 +209,7 @@ async function cardMenu(it, c, redraw) {
   sheet(it.name || c.name, [
     ['看设定', () => showCardInfo(it, d)],
     ['下载', () => download(it)],
-    ['设为封面', async () => { c.cover = it.id; await DB.put('chars', c); redraw(); toast('已设为封面'); }],
+    ['设为封面', async () => { await op({ op: 'setCover', id: c.id, item: it.id }); c.cover = it.id; redraw(); toast('已设为封面'); }],
     ['删除', async () => { if (!confirm('删除这张卡？')) return; await delItem(it); redraw(); }, 'red'],
   ]);
 }
@@ -256,8 +218,8 @@ function showCardInfo(it, d) {
   const f = [['简介', x.creator_notes], ['描述', x.description], ['性格', x.personality], ['场景', x.scenario], ['开场白', x.first_mes]].filter(([, v]) => v);
   m.querySelector('.page').innerHTML = f.length ? f.map(([k, v]) => `<div class="sec"><b>${k}</b></div><div class="plain">${esc(v)}</div>`).join('') : '<div class="empty">读不出设定</div>';
 }
-async function download(it) { const b = await DB.get('blobs', it.id); const a = document.createElement('a'); a.href = URL.createObjectURL(b.blob); a.download = it.filename || `${it.name || 'card'}.${it.mime === 'image/png' ? 'png' : it.mime.includes('json') ? 'json' : 'txt'}`; document.body.appendChild(a); a.click(); a.remove(); }
-async function delItem(it) { await DB.del('items', it.id); await DB.del('blobs', it.id); IT = IT.filter(i => i.id !== it.id); }
+async function download(it) { const r = await fetch(fileUrl(it.id)); const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = it.filename || `${it.name || 'card'}.${it.mime === 'image/png' ? 'png' : it.mime.includes('json') ? 'json' : it.mime.startsWith('image') ? it.mime.split('/')[1] : 'txt'}`; document.body.appendChild(a); a.click(); a.remove(); }
+async function delItem(it) { await op({ op: 'delItem', id: it.id }); }
 
 /* ---------- 剧情分线 ---------- */
 function drawStory(sv, c, redraw) {
@@ -268,14 +230,14 @@ function drawStory(sv, c, redraw) {
   sv.innerHTML = `<div class="row" data-l=""><div class="t"><div class="n">主线</div><div class="s">${n('')} 条</div></div><span class="ar">›</span></div><div class="ln">${tree('', 1)}</div>
     <button class="pill ghost" id="nl">新建分线</button><div class="hint">发给机器人时配文写「${esc(c.name)} 线 分线名」，会自动放进那条线。</div>`;
   sv.querySelectorAll('[data-l]').forEach(el => el.onclick = () => openLine(c, el.dataset.l));
-  sv.querySelector('#nl').onclick = async () => { const name = prompt('分线名字'); if (!name || !name.trim()) return; const from = await pickLine(c, '从哪条线分出'); if (from === null) return; const l = { id: uid(), charId: c.id, name: name.trim(), parentId: from, at: Date.now() }; LN.push(l); await DB.put('lines', l); redraw(); };
+  sv.querySelector('#nl').onclick = async () => { const name = prompt('分线名字'); if (!name || !name.trim()) return; const from = await pickLine(c, '从哪条线分出'); if (from === null) return; await op({ op: 'addLine', charId: c.id, name: name.trim(), parentId: from }); redraw(); };
 }
 async function openLine(c, lid) {
   const l = LN.find(x => x.id === lid); const name = l ? l.name : '主线';
   const m = subpage(`${c.name} · ${name}`, l ? `<button class="ib more"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>` : '');
   if (l) m.querySelector('.more').onclick = () => sheet(name, [
-    ['改名', async () => { const n = prompt('分线名字', l.name); if (n && n.trim()) { l.name = n.trim(); await DB.put('lines', l); m.querySelector('h1').textContent = `${c.name} · ${l.name}`; } }],
-    ['删除这条线（内容移回主线）', async () => { if (!confirm('删除这条分线？里面的内容会移回主线。')) return; for (const it of IT.filter(i => i.lineId === l.id)) { it.lineId = ''; await DB.put('items', it); } for (const k of LN.filter(x => x.parentId === l.id)) { k.parentId = l.parentId || ''; await DB.put('lines', k); } LN = LN.filter(x => x.id !== l.id); await DB.del('lines', l.id); history.back(); }, 'red'],
+    ['改名', async () => { const n = prompt('分线名字', l.name); if (n && n.trim()) { await op({ op: 'renameLine', id: l.id, name: n.trim() }); l.name = n.trim(); m.querySelector('h1').textContent = `${c.name} · ${l.name}`; } }],
+    ['删除这条线（内容移回主线）', async () => { if (!confirm('删除这条分线？里面的内容会移回主线。')) return; await op({ op: 'delLine', id: l.id }); history.back(); }, 'red'],
   ]);
   const box = m.querySelector('.page');
   const items = IT.filter(i => i.charId === c.id && (i.lineId || '') === lid && (i.type === 'chat' || i.type === 'shot')).sort((a, b) => a.at - b.at);
@@ -288,7 +250,7 @@ async function openLine(c, lid) {
     else el.innerHTML = renderChat(await blobText(it.id), it, c);
   }
   box.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { const it = items[+b.dataset.m]; sheet('管理', [
-    ['移到另一条线', async () => { const to = await pickLine(c, '移到'); if (to === null) return; it.lineId = to; await DB.put('items', it); history.back(); setTimeout(() => openLine(c, lid), 80); }],
+    ['移到另一条线', async () => { const to = await pickLine(c, '移到'); if (to === null) return; await op({ op: 'moveItem', id: it.id, lineId: to }); history.back(); setTimeout(() => openLine(c, lid), 80); }],
     ...(it.type === 'chat' ? [['全屏看', async () => { const s = subpage(it.filename || '聊天记录'); s.querySelector('.page').innerHTML = renderChat(await blobText(it.id), it, c); }]] : []),
     ['下载', () => download(it)],
     ['删除', async () => { if (!confirm('删除？')) return; await delItem(it); history.back(); setTimeout(() => openLine(c, lid), 80); }, 'red'],
@@ -317,7 +279,7 @@ async function viewer(items, i) {
     m.innerHTML = `<img src="${await blobUrl(it.id)}"><div class="x">×</div><div class="bar"><span>${i + 1} / ${items.length}</span><span data-a="mv">移到角色</span><span data-a="dl">下载</span><span data-a="del">删除</span></div>`;
     m.querySelector('.x').onclick = e => { e.stopPropagation(); close(); };
     m.querySelector('[data-a="dl"]').onclick = e => { e.stopPropagation(); download(it); };
-    m.querySelector('[data-a="mv"]').onclick = async e => { e.stopPropagation(); const to = await pickChar(`从「${c.name || ''}」移到`, it.charId); if (!to) return; it.charId = to.id; it.lineId = ''; await DB.put('items', it); toast(`已移到 ${to.name}`); };
+    m.querySelector('[data-a="mv"]').onclick = async e => { e.stopPropagation(); const to = await pickChar(`从「${c.name || ''}」移到`, it.charId); if (!to) return; await op({ op: 'moveItem', id: it.id, charId: to.id }); it.charId = to.id; toast(`已移到 ${to.name}`); };
     m.querySelector('[data-a="del"]').onclick = async e => { e.stopPropagation(); if (!confirm('删除这张？')) return; await delItem(it); items.splice(i, 1); if (!items.length) return close(); i = Math.min(i, items.length - 1); draw(); };
   };
   const close = () => { m.remove(); if (document.fullscreenElement && m._fs) document.exitFullscreen().catch(() => {}); render(); };
@@ -329,11 +291,9 @@ async function viewer(items, i) {
 /* ---------- 设置 ---------- */
 function renderSet(pg) {
   pg.innerHTML = `
-    <div class="row" id="s-sync"><div class="t"><div class="n">立即同步</div><div class="s">打开网页时会自动从机器人收取，没取的 7 天后自动清掉</div></div><span class="ar">›</span></div>
+    <div class="row" id="s-sync"><div class="t"><div class="n">刷新</div><div class="s">发给机器人的东西会直接存好，这里随时能看</div></div><span class="ar">›</span></div>
     <div class="row" id="s-add"><div class="t"><div class="n">手动添加</div><div class="s">从手机里选角色卡、截图、头像、聊天记录</div></div><span class="ar">›</span></div>
     <div class="row" id="s-fs"><div class="t"><div class="n">全屏</div><div class="s">右上角的方框也能切换</div></div><span class="ar">›</span></div>
-    <div class="row" id="s-bak"><div class="t"><div class="n">导出备份</div><div class="s">全部内容存都在这台手机的浏览器里，清浏览器数据会丢，记得备份</div></div><span class="ar">›</span></div>
-    <div class="row" id="s-imp"><div class="t"><div class="n">导入备份</div><div class="s">换手机或换浏览器时用</div></div><span class="ar">›</span></div>
     <div class="sec">机器人用法</div>
     <div class="plain" style="font-size:13.5px">· 角色卡：图片或文件都行，自动认出角色名
 · 截图：配文写角色名，比如「迟宵」
@@ -342,52 +302,34 @@ function renderSet(pg) {
 · 分线：配文加「线 名字」，比如「迟宵 线 if线」
 · 发「网页」拿专属链接</div>
     <div class="hint">${KEY ? '已连接机器人' : '还没连接：私聊机器人发「网页」，用它回的链接打开'}</div>`;
-  $('#s-sync').onclick = () => sync(false);
+  $('#s-sync').onclick = async () => { await refresh(); render(); toast('已刷新'); };
   $('#s-add').onclick = () => $('#fin').click();
   $('#s-fs').onclick = toggleFs;
-  $('#s-bak').onclick = backup;
-  $('#s-imp').onclick = () => $('#bin').click();
 }
 $('#fin').onchange = async e => {
-  const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return;
+  const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return; toast('上传中…');
   const isImg = f => /^image\//.test(f.type);
   let char = '';
   const plain = [];
   for (const f of fs) { const buf = await f.arrayBuffer(); const o = f.type === 'image/png' ? pngChara(buf) : null;
-    if (o) { const n = cardName(o) || '未命名角色'; await addItem({ type: 'card', char: n, name: n, filename: f.name, mime: 'image/png' }, f); continue; }
-    if (/\.json$/i.test(f.name)) { try { const j = JSON.parse(await f.text()); const n = cardName(j); if (n) { await addItem({ type: 'card', char: n, name: n, filename: f.name, mime: 'application/json' }, f); continue; } } catch { } }
-    if (/\.jsonl$/i.test(f.name)) { let n = ''; try { n = JSON.parse((await f.text()).split('\n')[0]).character_name || ''; } catch { } if (n) { await addItem({ type: 'chat', char: n, name: n, filename: f.name, mime: 'application/jsonl' }, f); continue; } }
+    if (o) { const n = cardName(o) || '未命名角色'; await upload({ type: 'card', char: n, name: n, filename: f.name, mime: 'image/png' }, f); continue; }
+    if (/\.json$/i.test(f.name)) { try { const j = JSON.parse(await f.text()); const n = cardName(j); if (n) { await upload({ type: 'card', char: n, name: n, filename: f.name, mime: 'application/json' }, f); continue; } } catch { } }
+    if (/\.jsonl$/i.test(f.name)) { let n = ''; try { n = JSON.parse((await f.text()).split('\n')[0]).character_name || ''; } catch { } if (n) { await upload({ type: 'chat', char: n, name: n, filename: f.name, mime: 'application/jsonl' }, f); continue; } }
     plain.push(f); }
   if (plain.length) {
     if (!char) char = prompt(`${plain.length} 个文件是哪个角色的？`, '') || '';
     const av = plain.every(isImg) && confirm('这些图片是头像吗？（取消 = 截图）');
-    for (const f of plain) await addItem({ type: isImg(f) ? (av ? 'avatar' : 'shot') : 'chat', char, filename: f.name, mime: f.type || 'text/plain' }, f);
+    for (const f of plain) await upload({ type: isImg(f) ? (av ? 'avatar' : 'shot') : 'chat', char, filename: f.name, mime: f.type || 'text/plain' }, f);
   }
-  toast(`已添加 ${fs.length} 个`); render();
-};
-async function backup() {
-  toast('打包中…');
-  const blobs = {}; for (const it of IT) { const b = await DB.get('blobs', it.id); if (b) blobs[it.id] = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b.blob); }); }
-  const data = JSON.stringify({ app: 'card-box', v: 1, at: Date.now(), chars: CH, items: IT, lines: LN, blobs });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); const d = new Date(); a.download = `酒馆卡收纳备份_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.json`; document.body.appendChild(a); a.click(); a.remove();
-}
-$('#bin').onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try { const j = JSON.parse(await f.text()); if (j.app !== 'card-box') throw 0;
-    for (const c of j.chars) if (!CH.find(x => x.id === c.id)) await DB.put('chars', c);
-    for (const l of j.lines) await DB.put('lines', l);
-    for (const it of j.items) { const u = j.blobs[it.id]; if (!u) continue; await DB.put('blobs', { id: it.id, blob: await (await fetch(u)).blob() }); await DB.put('items', it); }
-    await load(); render(); toast('已导入'); } catch { toast('不是这个网页的备份'); }
+  await load(); toast(`已添加 ${fs.length} 个`); render();
 };
 function toggleFs() { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else (document.documentElement.requestFullscreen ? document.documentElement.requestFullscreen() : Promise.reject()).catch(() => toast('这个浏览器不支持全屏，可以添加到主屏幕')); }
 $('#fs').onclick = toggleFs;
 
 (async () => {
-  await DB.open(); await load(); render();
-  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-  sync(true);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(true); });
-  setInterval(() => { if (!document.hidden) sync(true); }, 30000);
+  render(); await load(); lastSig = IT.length + ':' + IT.map(i => i.id).slice(-3).join(); render();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  setInterval(() => { if (!document.hidden) refresh(); }, 15000);
 })();
 </script>
 </body>
