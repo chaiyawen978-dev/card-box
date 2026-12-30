@@ -50,6 +50,21 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .pill.ghost{background:#f3f3f5;color:#333}
 .inp{width:100%;border:0;background:#f4f4f6;border-radius:12px;padding:12px 14px;outline:none;font-size:15px}
 .hint{font-size:12px;color:#aaa;line-height:1.8;margin-top:8px}
+.bh{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 16px 4px;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.rb{width:44px;height:44px;border-radius:50%;border:0;background:#f2f2f4;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#111;flex:none}
+.rb.dark{background:#111;color:#fff}
+.pl{height:44px;padding:0 18px;border-radius:22px;border:0;background:#f2f2f4;font-size:15px;font-weight:600;cursor:pointer}
+.bt{display:flex;align-items:flex-end;gap:10px;margin:2px 0 4px}.bt h1{margin:0;font-size:32px;font-weight:800;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.15}.bt span{font-size:14px;color:#aaa;padding-bottom:5px;white-space:nowrap}
+.arch{font-size:15px;color:#333;margin:6px 0 18px;cursor:pointer;display:inline-block}
+.lt{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 10px}
+.tl{text-align:center;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .15s}
+.tl .tc{aspect-ratio:1;border-radius:14px;background:#f2f2f4 center top/cover;overflow:hidden}
+.tl .tc.add{display:flex;align-items:center;justify-content:center;color:#111}.tl .tc.add svg{width:30px;height:30px}
+.tl b{display:block;font-size:14px;margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tl i{display:block;font-style:normal;font-size:12px;color:#aaa}
+.tl.lift{transform:scale(1.08);opacity:.85}
+.lh{text-align:center;color:#aaa;font-size:13px;margin:26px 0 8px}
+.day{font-size:12px;color:#999;margin:16px 0 8px}
+img.full{width:100%;display:block;border-radius:12px;margin-bottom:10px;background:#f4f4f6;min-height:120px;cursor:pointer}
 .sub{position:fixed;inset:0;z-index:20;background:#fff;overflow-y:auto;animation:slin .22s ease;padding-bottom:calc(30px + env(safe-area-inset-bottom))}
 @keyframes slin{from{transform:translateX(30%);opacity:.4}to{transform:none;opacity:1}}
 .hero{display:flex;gap:14px;align-items:center;margin:2px 0 14px}
@@ -73,7 +88,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .opt.red{color:#e5484d}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(17,17,17,.88);color:#fff;font-size:13px;padding:9px 16px;border-radius:20px;z-index:90;max-width:84vw;text-align:center}
 .sync{font-size:11.5px;color:#aaa}
-@media (display-mode: fullscreen),(display-mode: standalone){.top{padding-top:10px}.lb .x{top:10px}}
+@media (display-mode: fullscreen),(display-mode: standalone){.top,.bh{padding-top:10px}.lb .x{top:10px}}
 html{background:#fff}
 .lb{touch-action:none;overflow:hidden}.lb img{transform-origin:0 0;will-change:transform;user-select:none;-webkit-user-drag:none}
 .lbt{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
@@ -190,32 +205,75 @@ function subpage(title, right = '') {
 }
 window.addEventListener('popstate', () => { const s = [...document.querySelectorAll('.sub')].pop(); if (s) { s.remove(); render(); } });
 
-async function openChar(cid, seg = 'card') {
+/* 角色页：分线一格一格，点进去看 */
+function bigPage(title, rightHtml) {
+  const m = document.createElement('div'); m.className = 'sub';
+  m.innerHTML = `<div class="bh"><button class="rb bk"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span style="flex:1"></span>${rightHtml || ''}</div><div class="page"></div>`;
+  m.querySelector('.bk').onclick = () => history.back();
+  document.body.appendChild(m); history.pushState({ sub: 1 }, ''); return m;
+}
+function pickFiles(accept) { return new Promise(res => { const f = document.createElement('input'); f.type = 'file'; f.multiple = true; f.accept = accept || 'image/*'; f.onchange = () => res([...f.files]); f.click(); }); }
+async function addShots(c, lineName, redraw) {
+  const fs = await pickFiles('image/*'); if (!fs.length) return;
+  toast(`正在存 ${fs.length} 张…`, 1500);
+  for (const f of fs) { try { await upload({ type: 'shot', char: c.name, line: lineName || '', filename: f.name, mime: f.type }, f); } catch { toast('有一张没存上'); } }
+  await load(); redraw(); toast('已存好');
+}
+async function openChar(cid) {
   const c = CH.find(x => x.id === cid); if (!c) return;
-  const m = subpage(c.name, `<button class="ib more"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>`);
+  const m = bigPage(c.name, `<button class="pl" id="mg">管理</button><button class="rb dark" id="ad"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>`);
   const box = m.querySelector('.page');
-  m.querySelector('.more').onclick = () => sheet('角色', [
-    ['改名', async () => { const n = prompt('角色名', c.name); if (n && n.trim()) { await op({ op: 'renameChar', id: c.id, name: n.trim() }); c.name = n.trim(); m.querySelector('h1').textContent = c.name; toast('已改'); } }],
+  m.querySelector('#mg').onclick = () => sheet(c.name, [
+    ['改名', async () => { const n = prompt('角色名', c.name); if (n && n.trim()) { await op({ op: 'renameChar', id: c.id, name: n.trim() }); c.name = n.trim(); draw(); toast('已改'); } }],
     ['合并到另一个角色', async () => { const to = await pickChar('合并到', c.id); if (!to) return; await op({ op: 'mergeChar', id: c.id, to: to.id }); history.back(); toast('已合并'); }],
-    ['删除这个角色和全部内容', async () => { if (!confirm(`删除「${c.name}」和它的所有卡、剧情、截图、头像？`)) return; await op({ op: 'delChar', id: c.id }); history.back(); toast('已删除'); }, 'red'],
+    ['删除这个角色和全部内容', async () => { if (!confirm(`删除「${c.name}」和它的所有卡、截图、头像？`)) return; await op({ op: 'delChar', id: c.id }); history.back(); toast('已删除'); }, 'red'],
   ]);
-  const draw = async () => {
-    const cv = await coverOf(c);
-    box.innerHTML = `<div class="hero"><div class="cv" style="${cv ? `background-image:url(${cv})` : ''}"></div><div><div class="n">${esc(c.name)}</div><div class="s">卡 ${cnt(c.id, 'card')} · 剧情 ${cnt(c.id, 'chat')} · 截图 ${cnt(c.id, 'shot')} · 头像 ${cnt(c.id, 'avatar')}</div></div></div>
-      <div class="seg">${[['card', '角色卡'], ['story', '剧情分线'], ['avatar', '头像']].map(([k, n]) => `<button data-s="${k}" class="${seg === k ? 'on' : ''}">${n}</button>`).join('')}</div><div id="sv"></div>`;
-    box.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { seg = b.dataset.s; draw(); });
-    const sv = box.querySelector('#sv');
-    if (seg === 'card') {
-      const cards = IT.filter(i => i.charId === c.id && i.type === 'card').sort((a, b) => b.at - a.at);
-      sv.innerHTML = cards.length ? cards.map((it, i) => `<div class="row" data-i="${i}"><div class="t"><div class="n">${esc(it.name || c.name)}${i === 0 ? '<span style="color:#5865F2;font-size:11px;margin-left:6px">最新</span>' : ''}</div><div class="s">${fmt(it.at)} · ${it.mime === 'image/png' ? 'PNG' : 'JSON'} · ${(it.size / 1024 / 1024).toFixed(1)} MB</div></div><span class="ar">›</span></div>`).join('') : '<div class="empty">还没有角色卡</div>';
-      sv.querySelectorAll('[data-i]').forEach(el => el.onclick = () => cardMenu(cards[+el.dataset.i], c, draw));
-    } else if (seg === 'story') drawStory(sv, c, draw);
-    else { const items = IT.filter(i => i.charId === c.id && i.type === seg).sort((a, b) => b.at - a.at);
-      if (!items.length) { sv.innerHTML = '<div class="empty">还没有</div>'; return; }
-      if (seg === 'shot') { const lines = [{ id: '', name: '主线' }, ...LN.filter(l => l.charId === c.id)];
-        sv.innerHTML = lines.filter(l => items.some(i => (i.lineId || '') === l.id)).map(l => `<div class="sec"><b>${esc(l.name)}</b></div><div class="thumbs" data-l="${l.id}"></div>`).join('');
-        lines.forEach(l => { const el = sv.querySelector(`[data-l="${l.id}"]`); if (el) fillThumbs(el, items.filter(i => (i.lineId || '') === l.id)); });
-      } else { sv.innerHTML = '<div class="thumbs av"></div>'; fillThumbs(sv.firstChild, items); } }
+  m.querySelector('#ad').onclick = async () => { const lid = await pickLine(c, '存到哪条线'); if (lid === null) return; const l = LN.find(x => x.id === lid); addShots(c, l ? l.name : '', draw); };
+  const shotsOf = lid => IT.filter(i => i.charId === c.id && (i.lineId || '') === lid && i.type === 'shot').sort((a, b) => a.at - b.at);
+  function draw() {
+    const lines = LN.filter(l => l.charId === c.id);
+    const tiles = (shotsOf('').length ? [{ id: '', name: '主线', main: 1 }] : []).concat(lines);
+    box.innerHTML = `<div class="bt"><h1>${esc(c.name)}</h1><span>分线 · ${lines.length}</span></div>
+      <div class="arch" id="ar">档案 ›</div>
+      <div class="lt" id="lt">${tiles.map(l => { const sh = shotsOf(l.id); return `<div class="tl" data-l="${l.id}" ${l.main ? '' : 'data-drag="1"'}><div class="tc" ${sh.length ? `style="background-image:url(${fileUrl(sh[sh.length - 1].id)})"` : ''}></div><b>${esc(l.name)}</b><i>${sh.length} 张</i></div>`; }).join('')}
+        <div class="tl" id="nl"><div class="tc add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div><b>新建分线</b><i>&nbsp;</i></div></div>
+      ${lines.length > 1 ? '<div class="lh">长按分线可以拖动排序</div>' : ''}`;
+    box.querySelector('#ar').onclick = () => openArchive(c);
+    box.querySelector('#nl').onclick = async () => { const name = prompt('分线名字'); if (!name || !name.trim()) return; await op({ op: 'addLine', charId: c.id, name: name.trim(), parentId: '' }); draw(); };
+    const lt = box.querySelector('#lt');
+    lt.querySelectorAll('.tl[data-l]').forEach(el => { el.onclick = () => { if (el._dragged) return; openLine(c, el.dataset.l); }; });
+    dragSort(lt, async ids => { await op({ op: 'orderLines', charId: c.id, ids }); });
+  }
+  draw();
+}
+function dragSort(box, onDone) {
+  let el = null, timer = 0, ghost = null, sx = 0, sy = 0;
+  box.addEventListener('touchstart', e => { const t = e.target.closest('.tl[data-drag]'); if (!t) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    timer = setTimeout(() => { el = t; el._dragged = true; el.classList.add('lift'); if (navigator.vibrate) navigator.vibrate(15); }, 420); }, { passive: true });
+  box.addEventListener('touchmove', e => {
+    const x = e.touches[0].clientX, y = e.touches[0].clientY;
+    if (!el) { if (Math.abs(x - sx) > 8 || Math.abs(y - sy) > 8) clearTimeout(timer); return; }
+    e.preventDefault();
+    const over = document.elementFromPoint(x, y); const t = over && over.closest('.tl[data-drag]');
+    if (t && t !== el && t.parentNode === box) { const r = t.getBoundingClientRect(); box.insertBefore(el, x > r.left + r.width / 2 ? t.nextSibling : t); }
+  }, { passive: false });
+  const end = () => { clearTimeout(timer); if (!el) return; const d = el; el.classList.remove('lift'); el = null; onDone([...box.querySelectorAll('.tl[data-drag]')].map(x => x.dataset.l)); setTimeout(() => { d._dragged = false; }, 300); };
+  box.addEventListener('touchend', end); box.addEventListener('touchcancel', end);
+  box.addEventListener('contextmenu', e => e.preventDefault());
+}
+function openArchive(c) {
+  const m = bigPage('档案'); const box = m.querySelector('.page');
+  const draw = () => {
+    const cards = IT.filter(i => i.charId === c.id && i.type === 'card').sort((a, b) => b.at - a.at);
+    const avs = IT.filter(i => i.charId === c.id && i.type === 'avatar').sort((a, b) => b.at - a.at);
+    const chats = IT.filter(i => i.charId === c.id && i.type === 'chat').sort((a, b) => b.at - a.at);
+    box.innerHTML = `<div class="bt"><h1>档案</h1><span>${esc(c.name)}</span></div>
+      <div class="sec"><b>角色卡</b>${cards.length}</div>${cards.length ? cards.map((it, i) => `<div class="row" data-i="${i}"><div class="t"><div class="n">${esc(it.name || c.name)}${i === 0 ? '<span style="color:#5865F2;font-size:11px;margin-left:6px">最新</span>' : ''}</div><div class="s">${fmt(it.at)} · ${it.mime === 'image/png' ? 'PNG' : 'JSON'} · ${(it.size / 1024 / 1024).toFixed(1)} MB</div></div><span class="ar">›</span></div>`).join('') : '<div class="hint">还没有角色卡</div>'}
+      <div class="sec"><b>头像</b>${avs.length}</div><div class="thumbs av" id="av"></div>${avs.length ? '' : '<div class="hint">还没有头像</div>'}
+      ${chats.length ? `<div class="sec"><b>聊天记录</b>${chats.length}</div>` + chats.map((it, i) => `<div class="row" data-c="${i}"><div class="t"><div class="n">${esc(it.filename || '聊天记录')}</div><div class="s">${fmt(it.at)}</div></div><span class="ar">›</span></div>`).join('') : ''}`;
+    box.querySelectorAll('[data-i]').forEach(el => el.onclick = () => cardMenu(cards[+el.dataset.i], c, draw));
+    box.querySelectorAll('[data-c]').forEach(el => el.onclick = async () => { const it = chats[+el.dataset.c]; const s2 = subpage(it.filename || '聊天记录'); s2.querySelector('.page').innerHTML = renderChat(await blobText(it.id), it, c); });
+    if (avs.length) fillThumbs(box.querySelector('#av'), avs);
   };
   draw();
 }
@@ -250,24 +308,24 @@ function drawStory(sv, c, redraw) {
 }
 async function openLine(c, lid) {
   const l = LN.find(x => x.id === lid); const name = l ? l.name : '主线';
-  const m = subpage(`${c.name} · ${name}`, l ? `<button class="ib more"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>` : '');
-  if (l) m.querySelector('.more').onclick = () => sheet(name, [
-    ['改名', async () => { const n = prompt('分线名字', l.name); if (n && n.trim()) { await op({ op: 'renameLine', id: l.id, name: n.trim() }); l.name = n.trim(); m.querySelector('h1').textContent = `${c.name} · ${l.name}`; } }],
-    ['删除这条线（内容移回主线）', async () => { if (!confirm('删除这条分线？里面的内容会移回主线。')) return; await op({ op: 'delLine', id: l.id }); history.back(); }, 'red'],
-  ]);
+  const m = bigPage(name, `${l ? '<button class="pl" id="mg">管理</button>' : ''}<button class="rb dark" id="ad"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>`);
   const box = m.querySelector('.page');
-  const items = IT.filter(i => i.charId === c.id && (i.lineId || '') === lid && (i.type === 'chat' || i.type === 'shot')).sort((a, b) => a.at - b.at);
-  if (!items.length) { box.innerHTML = '<div class="empty">这条线还没有内容</div>'; return; }
-  const shots = items.filter(i => i.type === 'shot'), chats = items.filter(i => i.type === 'chat');
-  box.innerHTML = (shots.length ? `<div class="sec"><b>截图</b>${shots.length} 张 · 点开看，双指放大</div><div class="thumbs" id="lt"></div>` : '')
-    + (chats.length ? `<div class="sec"><b>聊天记录</b></div>` + chats.map(it => `<div class="row" data-m="${items.indexOf(it)}"><div class="t"><div class="n">${esc(it.filename || '聊天记录')}</div><div class="s">${fmt(it.at)}</div></div><span class="ar">›</span></div>`).join('') : '');
-  if (shots.length) fillByDay(box.querySelector('#lt'), shots);
-  box.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { const it = items[+b.dataset.m]; sheet('管理', [
-    ['移到另一条线', async () => { const to = await pickLine(c, '移到'); if (to === null) return; await op({ op: 'moveItem', id: it.id, lineId: to }); history.back(); setTimeout(() => openLine(c, lid), 80); }],
-    ...(it.type === 'chat' ? [['打开看', async () => { const s = subpage(it.filename || '聊天记录'); s.querySelector('.page').innerHTML = renderChat(await blobText(it.id), it, c); }]] : []),
-    ['下载', () => download(it)],
-    ['删除', async () => { if (!confirm('删除？')) return; await delItem(it); history.back(); setTimeout(() => openLine(c, lid), 80); }, 'red'],
-  ]); });
+  const draw = () => {
+    const shots = IT.filter(i => i.charId === c.id && (i.lineId || '') === lid && i.type === 'shot').sort((a, b) => a.at - b.at);
+    box.innerHTML = `<div class="bt"><h1>${esc(l ? l.name : name)}</h1><span>${esc(c.name)} · ${shots.length} 张</span></div><div id="ls"></div>`;
+    const ls = box.querySelector('#ls');
+    if (!shots.length) { ls.innerHTML = '<div class="empty">这条线还没有截图<br>点右上角 + 添加，或发给机器人时写「' + esc(c.name) + ' ' + esc(name) + '」</div>'; return; }
+    let day = '';
+    shots.forEach((it, i) => { const d = new Date(it.at), k = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+      if (k !== day) { day = k; const h = document.createElement('div'); h.className = 'day'; h.textContent = k; ls.appendChild(h); }
+      const im = document.createElement('img'); im.className = 'full'; im.loading = 'lazy'; im.src = fileUrl(it.id); im.onclick = () => viewer(shots, i); ls.appendChild(im); });
+  };
+  if (l) m.querySelector('#mg').onclick = () => sheet(l.name, [
+    ['改名', async () => { const n = prompt('分线名字', l.name); if (n && n.trim()) { await op({ op: 'renameLine', id: l.id, name: n.trim() }); l.name = n.trim(); draw(); } }],
+    ['删除这条线（截图移回主线）', async () => { if (!confirm('删除这条分线？里面的截图会移回主线。')) return; await op({ op: 'delLine', id: l.id }); history.back(); }, 'red'],
+  ]);
+  m.querySelector('#ad').onclick = () => addShots(c, l ? l.name : '', draw);
+  draw();
 }
 function renderChat(text, it, c) {
   const rows = text.split('\n').filter(s => s.trim());
@@ -367,6 +425,17 @@ function toggleFs() { if (document.fullscreenElement) document.exitFullscreen().
   render(); await load(); lastSig = IT.length + ':' + IT.map(i => i.id).slice(-3).join(); render();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
   setInterval(() => { if (!document.hidden) refresh(); }, 15000);
+})();
+</script>
+<script>
+// 切去别的 App 再回来时，安卓有时顶上空出一条：让浏览器重新铺满屏幕（同 Pictoria）
+(function () {
+  var vp = document.querySelector('meta[name=viewport]'); if (!vp) return;
+  var orig = vp.getAttribute('content'), t = 0;
+  function refit() { clearTimeout(t); t = setTimeout(function () { vp.setAttribute('content', orig.replace(/,?\s*viewport-fit=cover/, ''));
+    requestAnimationFrame(function () { requestAnimationFrame(function () { vp.setAttribute('content', orig); var r = document.documentElement; r.style.height = window.innerHeight + 'px'; void r.offsetHeight; r.style.height = ''; }); }); }, 60); }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { refit(); setTimeout(refit, 500); } });
+  window.addEventListener('pageshow', refit); window.addEventListener('focus', refit); window.addEventListener('popstate', function () { setTimeout(refit, 50); });
 })();
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(function(){});</script>
