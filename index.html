@@ -228,7 +228,7 @@ async function render() {
       const first = its.find(Boolean); const ch = first ? CH.find(c => c.id === first.charId) : null; const ln = first ? LN.find(l => l.id === first.lineId) : null;
       const kinds = {}; its.forEach(it => { if (it) { const w = what(it); kinds[w] = (kinds[w] || 0) + 1; } });
       const sum = Object.entries(kinds).map(([w, n]) => n > 1 ? `${w} ×${n}` : w).join('、');
-      html += `<div class="lg" data-e="${k}"><div class="lg1"><b>${pad(d.getHours())}:${pad(d.getMinutes())}</b><span>${e.old ? '之前收的' : e.kind === 'group' ? '群聊' : '私聊'}</span>${ch ? `<span>${esc(ch.name)}${ln ? ' · ' + esc(ln.name) : ''}</span>` : ''}</div>
+      html += `<div class="lg" data-e="${k}"><div class="lg1"><b>${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}</b><span>${e.old ? '之前收的' : e.kind === 'group' ? '群聊' : '私聊'}</span>${ch ? `<span>${esc(ch.name)}${ln ? ' · ' + esc(ln.name) : ''}</span>` : ''}</div>
         ${e.text ? `<div class="lgt">${esc(e.text)}</div>` : (e.old ? '' : '<div class="lgt mute">没写配文</div>')}
         ${its.length ? `<div class="lgi">${its.map((it, x) => it ? (it.type === 'chat' ? `<div class="lgc" data-x="${x}">聊天<br>记录</div>` : `<img data-x="${x}" loading="lazy" src="${fileUrl(it.id)}${it.type === 'card' ? '&t=1' : ''}">`) : '<div class="lgc gone">已删除</div>').join('')}</div>` : ''}
         <div class="lgs">${sum ? '存了：' + esc(sum) : ''}${e.reply && /没存上|太大|失败|认不出来/.test(e.reply) ? `<span class="bad">${esc(e.reply.split('\n').filter(x => /没存上|太大|失败|认不出来/.test(x)).join('，'))}</span>` : ''}${!sum && !e.old && e.reply && !/没存上|太大|失败|认不出来/.test(e.reply) ? esc(e.reply.split('\n')[0]) : ''}</div></div>`;
