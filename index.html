@@ -66,6 +66,13 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .tl.lift{transform:scale(1.08);opacity:.85}
 .lh{text-align:center;color:#aaa;font-size:13px;margin:26px 0 8px}
 .day{font-size:12px;color:#999;margin:16px 0 8px}
+.lg{padding:12px 0;border-bottom:1px solid #f3f3f3}
+.lg1{display:flex;gap:8px;align-items:baseline;font-size:12.5px;color:#999}.lg1 b{font-size:15px;color:#111}
+.lgt{font-size:14.5px;margin-top:4px;white-space:pre-wrap;word-break:break-word}.lgt.mute{color:#bbb;font-size:13px}
+.lgi{display:flex;gap:6px;margin-top:8px;overflow-x:auto;scrollbar-width:none}.lgi::-webkit-scrollbar{display:none}
+.lgi img,.lgc{flex:none;width:64px;height:64px;border-radius:10px;object-fit:cover;object-position:top;background:#f2f2f4;cursor:pointer}
+.lgc{display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;color:#888;line-height:1.3}.lgc.gone{color:#ccc;cursor:default}
+.lgs{font-size:12px;color:#999;margin-top:6px}.lgs .bad{color:#e5484d;margin-left:6px}
 button{border:0;background:none;cursor:pointer}
 .pl.on{background:#111;color:#fff}
 .chips{display:flex;gap:16px;overflow-x:auto;margin:6px -16px 10px;padding:2px 16px 6px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
@@ -132,7 +139,7 @@ html{background:#fff}
   <div class="page" id="pg"></div>
   <div class="tabs">
     <button class="tab on" data-p="chars"><svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="3"/><circle cx="12" cy="10" r="3"/><path d="M7.5 17c1-2 2.6-3 4.5-3s3.5 1 4.5 3"/></svg>角色</button>
-    <button class="tab" data-p="shots"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.7"/><path d="M4 17.5l5-4.5 4 3.5 3-2.5 4.5 3.5"/></svg>截图</button>
+    <button class="tab" data-p="log"><svg viewBox="0 0 24 24"><path d="M6 3.5h9l3.5 3.5v13.5H6z"/><path d="M9 10h6M9 13.5h6M9 17h4"/></svg>发卡记录</button>
     <button class="tab" data-p="avatars"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.8"/><path d="M4.5 20c1.2-3.6 4.2-5.4 7.5-5.4s6.3 1.8 7.5 5.4"/></svg>头像</button>
     <button class="tab" data-p="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M4 7.4l2.1 1.2M17.9 15.4l2.1 1.2M4 16.6l2.1-1.2M17.9 8.6l2.1-1.2"/></svg>设置</button>
   </div>
@@ -171,7 +178,7 @@ async function upload({ type, char, line, name, filename, mime }, blob) {
   const r = await fetch(`${API}/api/cb/upload?${q}`, { method: 'POST', body: blob }); if (!r.ok) throw new Error('up');
 }
 let lastSig = '';
-async function refresh() { await load(); const sig = IT.length + ':' + IT.map(i => i.id).slice(-3).join(); if (sig !== lastSig) { lastSig = sig; if (!document.querySelector('.sub')) render(); } }
+async function refresh() { await load(); const sig = IT.length + ':' + IT.map(i => i.id).slice(-3).join(); if (sig !== lastSig || TAB === 'log') { lastSig = sig; if (!document.querySelector('.sub')) render(); } }
 
 /* ---------- 解析角色卡 ---------- */
 function pngChara(buf) {
@@ -188,7 +195,7 @@ async function cardData(it) { const r = await fetch(fileUrl(it.id)); if (!r.ok) 
 
 /* ---------- 页面 ---------- */
 let TAB = 'chars';
-const TT = { chars: '角色', shots: '截图', avatars: '头像', set: '设置' };
+const TT = { chars: '角色', shots: '截图', log: '发卡记录', avatars: '头像', set: '设置' };
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => { TAB = t.dataset.p; document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t)); render(); });
 const cnt = (cid, ty) => IT.filter(i => i.charId === cid && (!ty || i.type === ty)).length;
 async function coverOf(c) {
@@ -206,6 +213,35 @@ async function render() {
     const cvs = {}; for (const c of list) cvs[c.id] = await coverOf(c);
     if (!setPg(pg, `<div class="grid">${list.map(c => `<div class="ch" data-c="${c.id}"><div class="cv" data-cv="${c.id}" ${cvs[c.id] ? `style="background-image:url(${cvs[c.id]})"` : ''}>${cvs[c.id] ? '' : esc(c.name.slice(0, 1))}</div><div class="nm">${esc(c.name)}</div><div class="ct">${[cnt(c.id, 'card') && `卡 ${cnt(c.id, 'card')}`, cnt(c.id, 'chat') && `剧情 ${cnt(c.id, 'chat')}`, cnt(c.id, 'shot') && `截图 ${cnt(c.id, 'shot')}`].filter(Boolean).join(' · ')}</div></div>`).join('')}</div>`)) return;
     pg.querySelectorAll('[data-c]').forEach(el => el.onclick = () => openChar(el.dataset.c));
+  } else if (TAB === 'log') {
+    let log = []; try { const r = await fetch(`${API}/api/cb/log?k=${KEY}`); const j = await r.json(); log = j.log || []; } catch { }
+    const seen = new Set(log.flatMap(e => e.ids || []));
+    const old = IT.filter(i => i.by && i.by !== 'web' && !seen.has(i.id)).map(i => ({ at: i.at, kind: '', text: '', ids: [i.id], old: 1 }));
+    const all = log.concat(old).sort((a, b) => b.at - a.at);
+    if (!all.length) { pg._h = ''; pg.innerHTML = '<div class="empty">还没有发卡记录<br>以后发给机器人的每一条都会记在这里</div>'; return; }
+    const what = it => it ? (it.type === 'card' ? `角色卡《${it.name || ''}》` : it.type === 'chat' ? '聊天记录' : it.type === 'avatar' ? '头像' : '截图') : '';
+    let day = '', html = '';
+    all.forEach((e, k) => {
+      const d = new Date(e.at), dk = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+      if (dk !== day) { day = dk; html += `<div class="day">${dk}</div>`; }
+      const its = (e.ids || []).map(id => IT.find(i => i.id === id));
+      const first = its.find(Boolean); const ch = first ? CH.find(c => c.id === first.charId) : null; const ln = first ? LN.find(l => l.id === first.lineId) : null;
+      const kinds = {}; its.forEach(it => { if (it) { const w = what(it); kinds[w] = (kinds[w] || 0) + 1; } });
+      const sum = Object.entries(kinds).map(([w, n]) => n > 1 ? `${w} ×${n}` : w).join('、');
+      html += `<div class="lg" data-e="${k}"><div class="lg1"><b>${pad(d.getHours())}:${pad(d.getMinutes())}</b><span>${e.old ? '之前收的' : e.kind === 'group' ? '群聊' : '私聊'}</span>${ch ? `<span>${esc(ch.name)}${ln ? ' · ' + esc(ln.name) : ''}</span>` : ''}</div>
+        ${e.text ? `<div class="lgt">${esc(e.text)}</div>` : (e.old ? '' : '<div class="lgt mute">没写配文</div>')}
+        ${its.length ? `<div class="lgi">${its.map((it, x) => it ? (it.type === 'chat' ? `<div class="lgc" data-x="${x}">聊天<br>记录</div>` : `<img data-x="${x}" loading="lazy" src="${fileUrl(it.id)}${it.type === 'card' ? '&t=1' : ''}">`) : '<div class="lgc gone">已删除</div>').join('')}</div>` : ''}
+        <div class="lgs">${sum ? '存了：' + esc(sum) : ''}${e.reply && /没存上|太大|失败|认不出来/.test(e.reply) ? `<span class="bad">${esc(e.reply.split('\n').filter(x => /没存上|太大|失败|认不出来/.test(x)).join('，'))}</span>` : ''}${!sum && !e.old && e.reply && !/没存上|太大|失败|认不出来/.test(e.reply) ? esc(e.reply.split('\n')[0]) : ''}</div></div>`;
+    });
+    if (!setPg(pg, html)) return;
+    pg.querySelectorAll('.lg').forEach(el => el.onclick = ev => {
+      const e = all[+el.dataset.e]; const x = ev.target.dataset.x; if (x === undefined) return;
+      const it = IT.find(i => i.id === e.ids[+x]); if (!it) return;
+      const c = CH.find(cc => cc.id === it.charId) || { id: it.charId, name: '' };
+      if (it.type === 'card') cardMenu(it, c, render);
+      else if (it.type === 'chat') { (async () => { const s2 = subpage(it.filename || '聊天记录'); s2.querySelector('.page').innerHTML = renderChat(await blobText(it.id), it, c); })(); }
+      else { const pics = e.ids.map(id => IT.find(i => i.id === id)).filter(i => i && (i.type === 'shot' || i.type === 'avatar')); viewer(pics, pics.indexOf(it), render); }
+    });
   } else if (TAB === 'shots' || TAB === 'avatars') {
     const ty = TAB === 'shots' ? 'shot' : 'avatar';
     const list = CH.filter(c => cnt(c.id, ty));
