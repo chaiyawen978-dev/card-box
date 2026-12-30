@@ -72,7 +72,10 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .opt.red{color:#e5484d}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(17,17,17,.88);color:#fff;font-size:13px;padding:9px 16px;border-radius:20px;z-index:90;max-width:84vw;text-align:center}
 .sync{font-size:11.5px;color:#aaa}
-@media (display-mode: fullscreen){.top{padding-top:calc(4px + env(safe-area-inset-top) * .5)}.lb .x{top:calc(4px + env(safe-area-inset-top) * .5)}}
+@media (display-mode: fullscreen),(display-mode: standalone){.top{padding-top:10px}.lb .x{top:10px}}
+html{background:#fff}
+.lb{touch-action:none;overflow:hidden}.lb img{transform-origin:0 0;will-change:transform;user-select:none;-webkit-user-drag:none}
+.lbt{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 </style>
 </head>
 <body>
@@ -142,7 +145,7 @@ document.querySelectorAll('.tab').forEach(t => t.onclick = () => { TAB = t.datas
 const cnt = (cid, ty) => IT.filter(i => i.charId === cid && (!ty || i.type === ty)).length;
 async function coverOf(c) {
   const id = c.cover || (IT.find(i => i.charId === c.id && i.type === 'card' && i.mime.startsWith('image')) || IT.find(i => i.charId === c.id && i.type === 'avatar') || {}).id;
-  return id ? await blobUrl(id) : '';
+  return id ? fileUrl(id) + '&t=1' : '';
 }
 async function render() {
   $('#ttl').textContent = TT[TAB]; const pg = $('#pg');
@@ -187,7 +190,7 @@ async function openChar(cid, seg = 'card') {
   const draw = async () => {
     const cv = await coverOf(c);
     box.innerHTML = `<div class="hero"><div class="cv" style="${cv ? `background-image:url(${cv})` : ''}"></div><div><div class="n">${esc(c.name)}</div><div class="s">卡 ${cnt(c.id, 'card')} · 剧情 ${cnt(c.id, 'chat')} · 截图 ${cnt(c.id, 'shot')} · 头像 ${cnt(c.id, 'avatar')}</div></div></div>
-      <div class="seg">${[['card', '角色卡'], ['story', '剧情分线'], ['shot', '截图'], ['avatar', '头像']].map(([k, n]) => `<button data-s="${k}" class="${seg === k ? 'on' : ''}">${n}</button>`).join('')}</div><div id="sv"></div>`;
+      <div class="seg">${[['card', '角色卡'], ['story', '剧情分线'], ['avatar', '头像']].map(([k, n]) => `<button data-s="${k}" class="${seg === k ? 'on' : ''}">${n}</button>`).join('')}</div><div id="sv"></div>`;
     box.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { seg = b.dataset.s; draw(); });
     const sv = box.querySelector('#sv');
     if (seg === 'card') {
@@ -224,12 +227,13 @@ async function delItem(it) { await op({ op: 'delItem', id: it.id }); }
 /* ---------- 剧情分线 ---------- */
 function drawStory(sv, c, redraw) {
   const lines = LN.filter(l => l.charId === c.id);
-  const kids = pid => lines.filter(l => (l.parentId || '') === pid);
-  const n = lid => IT.filter(i => i.charId === c.id && (i.lineId || '') === lid && (i.type === 'chat' || i.type === 'shot')).length;
-  const tree = (pid, depth) => kids(pid).map(l => `<div class="${depth ? 'ln' : ''}"><div class="row" data-l="${l.id}"><div class="t"><div class="n">${esc(l.name)}</div><div class="s">${n(l.id)} 条 · 从「${esc(pid ? (lines.find(x => x.id === pid) || {}).name : '主线')}」分出</div></div><span class="ar">›</span></div>${tree(l.id, depth + 1)}</div>`).join('');
-  sv.innerHTML = `<div class="row" data-l=""><div class="t"><div class="n">主线</div><div class="s">${n('')} 条</div></div><span class="ar">›</span></div><div class="ln">${tree('', 1)}</div>
-    <button class="pill ghost" id="nl">新建分线</button><div class="hint">发给机器人时配文写「${esc(c.name)} 线 分线名」，会自动放进那条线。</div>`;
-  sv.querySelectorAll('[data-l]').forEach(el => el.onclick = () => openLine(c, el.dataset.l));
+  const order = []; const walk = (pid, d) => lines.filter(l => (l.parentId || '') === pid).forEach(l => { order.push([l, d]); walk(l.id, d + 1); }); walk('', 1);
+  const all = [[{ id: '', name: '主线' }, 0], ...order];
+  const shotsOf = lid => IT.filter(i => i.charId === c.id && (i.lineId || '') === lid && i.type === 'shot').sort((a, b) => a.at - b.at);
+  sv.innerHTML = all.map(([l, d]) => `<div class="sec" data-l="${l.id}" style="cursor:pointer;${d ? `padding-left:${Math.min(d, 4) * 12}px` : ''}"><b>${esc(l.name)}</b>${shotsOf(l.id).length} 张<span style="flex:1"></span><span class="ar">›</span></div><div class="thumbs" data-t="${l.id}" style="${d ? `padding-left:${Math.min(d, 4) * 12}px` : ''}"></div>`).join('')
+    + `<button class="pill ghost" id="nl">新建分线</button><div class="hint">发截图给机器人时配文写「${esc(c.name)} 线 分线名」，会自动放进那条线。</div>`;
+  all.forEach(([l]) => { const el = sv.querySelector(`[data-t="${l.id}"]`); const it = shotsOf(l.id); if (it.length) fillThumbs(el, it); else el.innerHTML = '<div style="color:#ccc;font-size:12px;grid-column:1/-1">还没有截图</div>'; });
+  sv.querySelectorAll('.sec[data-l]').forEach(el => el.onclick = () => openLine(c, el.dataset.l));
   sv.querySelector('#nl').onclick = async () => { const name = prompt('分线名字'); if (!name || !name.trim()) return; const from = await pickLine(c, '从哪条线分出'); if (from === null) return; await op({ op: 'addLine', charId: c.id, name: name.trim(), parentId: from }); redraw(); };
 }
 async function openLine(c, lid) {
@@ -242,16 +246,13 @@ async function openLine(c, lid) {
   const box = m.querySelector('.page');
   const items = IT.filter(i => i.charId === c.id && (i.lineId || '') === lid && (i.type === 'chat' || i.type === 'shot')).sort((a, b) => a.at - b.at);
   if (!items.length) { box.innerHTML = '<div class="empty">这条线还没有内容</div>'; return; }
-  box.innerHTML = items.map((it, i) => `<div class="sec"><b>${it.type === 'chat' ? '聊天记录' : '截图'}</b>${fmt(it.at)}<span style="flex:1"></span><button class="mini grey" data-m="${i}">管理</button></div><div data-b="${i}"></div>`).join('');
-  const shots = items.filter(i => i.type === 'shot');
-  for (let i = 0; i < items.length; i++) {
-    const it = items[i], el = box.querySelector(`[data-b="${i}"]`);
-    if (it.type === 'shot') { const im = document.createElement('img'); im.src = await blobUrl(it.id); im.style.cssText = 'width:100%;border-radius:12px;display:block;cursor:pointer'; im.onclick = () => viewer(shots, shots.indexOf(it)); el.appendChild(im); }
-    else el.innerHTML = renderChat(await blobText(it.id), it, c);
-  }
+  const shots = items.filter(i => i.type === 'shot'), chats = items.filter(i => i.type === 'chat');
+  box.innerHTML = (shots.length ? `<div class="sec"><b>截图</b>${shots.length} 张 · 点开看，双指放大</div><div class="thumbs" id="lt"></div>` : '')
+    + (chats.length ? `<div class="sec"><b>聊天记录</b></div>` + chats.map(it => `<div class="row" data-m="${items.indexOf(it)}"><div class="t"><div class="n">${esc(it.filename || '聊天记录')}</div><div class="s">${fmt(it.at)}</div></div><span class="ar">›</span></div>`).join('') : '');
+  if (shots.length) fillThumbs(box.querySelector('#lt'), shots);
   box.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { const it = items[+b.dataset.m]; sheet('管理', [
     ['移到另一条线', async () => { const to = await pickLine(c, '移到'); if (to === null) return; await op({ op: 'moveItem', id: it.id, lineId: to }); history.back(); setTimeout(() => openLine(c, lid), 80); }],
-    ...(it.type === 'chat' ? [['全屏看', async () => { const s = subpage(it.filename || '聊天记录'); s.querySelector('.page').innerHTML = renderChat(await blobText(it.id), it, c); }]] : []),
+    ...(it.type === 'chat' ? [['打开看', async () => { const s = subpage(it.filename || '聊天记录'); s.querySelector('.page').innerHTML = renderChat(await blobText(it.id), it, c); }]] : []),
     ['下载', () => download(it)],
     ['删除', async () => { if (!confirm('删除？')) return; await delItem(it); history.back(); setTimeout(() => openLine(c, lid), 80); }, 'red'],
   ]); });
@@ -276,16 +277,42 @@ function pickChar(title, except) { return new Promise(res => { let done = false;
 async function viewer(items, i) {
   const m = document.createElement('div'); m.className = 'lb';
   const draw = async () => { const it = items[i]; const c = CH.find(x => x.id === it.charId) || {};
-    m.innerHTML = `<img src="${await blobUrl(it.id)}"><div class="x">×</div><div class="bar"><span>${i + 1} / ${items.length}</span><span data-a="mv">移到角色</span><span data-a="dl">下载</span><span data-a="del">删除</span></div>`;
+    m.innerHTML = `<img src="${await blobUrl(it.id)}"><div class="x">×</div><div class="bar"><span>${i + 1} / ${items.length}</span><span data-a="mv">移到角色</span><span data-a="ln">移到分线</span><span data-a="del">删除</span></div>`;
     m.querySelector('.x').onclick = e => { e.stopPropagation(); close(); };
-    m.querySelector('[data-a="dl"]').onclick = e => { e.stopPropagation(); download(it); };
+    m.querySelector('[data-a="ln"]').onclick = async e => { e.stopPropagation(); const cc = CH.find(x => x.id === it.charId); if (!cc) return; const to = await pickLine(cc, '移到哪条线'); if (to === null) return; await op({ op: 'moveItem', id: it.id, lineId: to }); it.lineId = to; toast('已移过去'); };
+    zoomable(m, m.querySelector('img'));
     m.querySelector('[data-a="mv"]').onclick = async e => { e.stopPropagation(); const to = await pickChar(`从「${c.name || ''}」移到`, it.charId); if (!to) return; await op({ op: 'moveItem', id: it.id, charId: to.id }); it.charId = to.id; toast(`已移到 ${to.name}`); };
     m.querySelector('[data-a="del"]').onclick = async e => { e.stopPropagation(); if (!confirm('删除这张？')) return; await delItem(it); items.splice(i, 1); if (!items.length) return close(); i = Math.min(i, items.length - 1); draw(); };
   };
   const close = () => { m.remove(); if (document.fullscreenElement && m._fs) document.exitFullscreen().catch(() => {}); render(); };
-  let sx = 0; m.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
-  m.addEventListener('touchend', e => { const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 50 && items.length > 1) { i = (i + (dx < 0 ? 1 : -1) + items.length) % items.length; draw(); } });
+  let sx = 0, multi = false; m.addEventListener('touchstart', e => { if (e.touches.length > 1) multi = true; else if (!m._z || m._z() <= 1.01) { multi = false; sx = e.touches[0].clientX; } }, { passive: true });
+  m.addEventListener('touchend', e => { if (e.touches.length || multi || (m._z && m._z() > 1.01)) return; const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 50 && items.length > 1) { i = (i + (dx < 0 ? 1 : -1) + items.length) % items.length; draw(); } });
   draw(); document.body.appendChild(m);
+}
+
+/* 看图：双指放大缩小、拖动、双击放大 */
+function zoomable(box, img) {
+  let s = 1, x = 0, y = 0, st = null, lastTap = 0;
+  const base = () => { const r = img.getBoundingClientRect(); return r; };
+  const apply = () => { img.style.transform = `translate(${x}px,${y}px) scale(${s})`; };
+  const clamp = () => { if (s <= 1) { s = 1; x = 0; y = 0; return; } const w = img.offsetWidth, h = img.offsetHeight, W = box.clientWidth, H = box.clientHeight, ox = img.offsetLeft, oy = img.offsetTop;
+    const minX = Math.min(0, W - ox - w * s) , maxX = Math.max(0, -ox), minY = Math.min(0, H - oy - h * s), maxY = Math.max(0, -oy);
+    const cx = (W - w * s) / 2 - ox, cy = (H - h * s) / 2 - oy;
+    x = w * s <= W ? cx : Math.min(maxX, Math.max(minX, x)); y = h * s <= H ? cy : Math.min(maxY, Math.max(minY, y)); };
+  const pt = t => [t.clientX - img.offsetLeft, t.clientY - img.offsetTop];
+  box._z = () => s;
+  img.addEventListener('touchstart', e => {
+    if (e.touches.length === 2) { const [a, b] = e.touches; const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); const m = pt({ clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2 }); st = { d, s, x, y, m }; }
+    else if (e.touches.length === 1) { const now = Date.now(); const p = pt(e.touches[0]);
+      if (now - lastTap < 280) { if (s > 1) { s = 1; x = 0; y = 0; } else { s = 2.5; x = p[0] - p[0] * s; y = p[1] - p[1] * s; clamp(); } img.style.transition = 'transform .2s'; apply(); setTimeout(() => img.style.transition = '', 220); lastTap = 0; st = null; return; }
+      lastTap = now; st = s > 1 ? { px: e.touches[0].clientX, py: e.touches[0].clientY, x, y } : null; }
+  }, { passive: true });
+  img.addEventListener('touchmove', e => {
+    if (!st) return;
+    if (e.touches.length === 2 && st.d) { const [a, b] = e.touches; const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); const ns = Math.max(1, Math.min(6, st.s * d / st.d)); const k = ns / st.s; s = ns; x = st.m[0] - (st.m[0] - st.x) * k; y = st.m[1] - (st.m[1] - st.y) * k; apply(); }
+    else if (e.touches.length === 1 && st.px !== undefined) { x = st.x + e.touches[0].clientX - st.px; y = st.y + e.touches[0].clientY - st.py; apply(); }
+  }, { passive: true });
+  img.addEventListener('touchend', e => { if (!e.touches.length) { st = null; clamp(); img.style.transition = 'transform .15s'; apply(); setTimeout(() => img.style.transition = '', 170); } else if (e.touches.length === 1) st = s > 1 ? { px: e.touches[0].clientX, py: e.touches[0].clientY, x, y } : null; }, { passive: true });
 }
 
 /* ---------- 设置 ---------- */
@@ -330,5 +357,6 @@ function toggleFs() { if (document.fullscreenElement) document.exitFullscreen().
   setInterval(() => { if (!document.hidden) refresh(); }, 15000);
 })();
 </script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(function(){});</script>
 </body>
 </html>
