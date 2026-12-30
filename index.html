@@ -18,7 +18,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .hide{display:none!important}
 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #app{min-height:100%;padding-bottom:calc(64px + env(safe-area-inset-bottom))}
-.top{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:calc(14px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px}
+.top{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:calc(10px + env(safe-area-inset-top)) 16px 8px;display:flex;align-items:center;gap:10px}
 .top h1{margin:0;font-size:22px;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ib{border:0;background:none;padding:6px;cursor:pointer;color:#333;display:flex}
 .page{padding:4px 16px 24px}
@@ -72,11 +72,12 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .opt.red{color:#e5484d}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(17,17,17,.88);color:#fff;font-size:13px;padding:9px 16px;border-radius:20px;z-index:90;max-width:84vw;text-align:center}
 .sync{font-size:11.5px;color:#aaa}
+@media (display-mode: fullscreen){.top{padding-top:calc(4px + env(safe-area-inset-top) * .5)}.lb .x{top:calc(4px + env(safe-area-inset-top) * .5)}}
 </style>
 </head>
 <body>
 <div id="app">
-  <div class="top"><h1 id="ttl">角色</h1><span class="sync" id="sync"></span><button class="ib" id="fs" title="全屏"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+  <div class="top"><h1 id="ttl">角色</h1><span class="sync" id="sync"></span></div>
   <div class="page" id="pg"></div>
   <div class="tabs">
     <button class="tab on" data-p="chars"><svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="3"/><circle cx="12" cy="10" r="3"/><path d="M7.5 17c1-2 2.6-3 4.5-3s3.5 1 4.5 3"/></svg>角色</button>
@@ -104,7 +105,6 @@ const KEY = localStorage.getItem('cb_k') || '';
 /* ---------- 服务器上的收纳库 ---------- */
 let CH = [], IT = [], LN = [];
 async function load() {
-  if (!KEY) return;
   try { const r = await fetch(`${API}/api/cb/lib?k=${KEY}`); if (r.status === 401) { $('#sync').textContent = '链接失效'; return; } const j = await r.json(); CH = j.chars || []; IT = j.items || []; LN = j.lines || []; } catch { $('#sync').textContent = '连不上'; }
 }
 const fileUrl = id => `${API}/api/cb/file?k=${KEY}&id=${encodeURIComponent(id)}`;
@@ -146,7 +146,7 @@ async function coverOf(c) {
 }
 async function render() {
   $('#ttl').textContent = TT[TAB]; const pg = $('#pg');
-  if (!KEY && TAB !== 'set') { pg.innerHTML = '<div class="empty">私聊 QQ 机器人「酒馆卡收纳」发「网页」<br>它会回你一个专属链接，用那个链接打开这里</div>'; return; }
+  
   if (TAB === 'chars') {
     const list = CH.filter(c => cnt(c.id)).sort((a, b) => Math.max(0, ...IT.filter(i => i.charId === b.id).map(i => i.at)) - Math.max(0, ...IT.filter(i => i.charId === a.id).map(i => i.at)));
     if (!list.length) { pg.innerHTML = '<div class="empty">还没有角色<br>把角色卡发给 QQ 机器人，回来这里就会自动收进来</div>'; return; }
@@ -293,7 +293,7 @@ function renderSet(pg) {
   pg.innerHTML = `
     <div class="row" id="s-sync"><div class="t"><div class="n">刷新</div><div class="s">发给机器人的东西会直接存好，这里随时能看</div></div><span class="ar">›</span></div>
     <div class="row" id="s-add"><div class="t"><div class="n">手动添加</div><div class="s">从手机里选角色卡、截图、头像、聊天记录</div></div><span class="ar">›</span></div>
-    <div class="row" id="s-fs"><div class="t"><div class="n">全屏</div><div class="s">右上角的方框也能切换</div></div><span class="ar">›</span></div>
+    <div class="row"><div class="t"><div class="n">全屏打开</div><div class="s">谷歌右上角三个点 → 添加到主屏幕，从桌面图标打开就是全屏</div></div></div>
     <div class="sec">机器人用法</div>
     <div class="plain" style="font-size:13.5px">· 角色卡：图片或文件都行，自动认出角色名
 · 截图：配文写角色名，比如「迟宵」
@@ -301,10 +301,9 @@ function renderSet(pg) {
 · 聊天记录：酒馆导出的 jsonl / txt，或直接粘贴文字（第一行写角色名）
 · 分线：配文加「线 名字」，比如「迟宵 线 if线」
 · 发「网页」拿专属链接</div>
-    <div class="hint">${KEY ? '已连接机器人' : '还没连接：私聊机器人发「网页」，用它回的链接打开'}</div>`;
+    `;
   $('#s-sync').onclick = async () => { await refresh(); render(); toast('已刷新'); };
   $('#s-add').onclick = () => $('#fin').click();
-  $('#s-fs').onclick = toggleFs;
 }
 $('#fin').onchange = async e => {
   const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return; toast('上传中…');
@@ -324,7 +323,6 @@ $('#fin').onchange = async e => {
   await load(); toast(`已添加 ${fs.length} 个`); render();
 };
 function toggleFs() { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else (document.documentElement.requestFullscreen ? document.documentElement.requestFullscreen() : Promise.reject()).catch(() => toast('这个浏览器不支持全屏，可以添加到主屏幕')); }
-$('#fs').onclick = toggleFs;
 
 (async () => {
   render(); await load(); lastSig = IT.length + ':' + IT.map(i => i.id).slice(-3).join(); render();
