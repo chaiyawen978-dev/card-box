@@ -581,6 +581,8 @@ function zoomable(box, img) {
 function renderSet(pg) {
   pg.innerHTML = `
     <div class="row" id="s-sync"><div class="t"><div class="n">刷新</div><div class="s">发给机器人的东西会直接存好，这里随时能看</div></div><span class="ar">›</span></div>
+    <div class="row" id="s-exp"><div class="t"><div class="n">导出备份</div><div class="s">角色、分线、收藏、备注、标签和发卡记录存成一个文件</div></div><span class="ar">›</span></div>
+    <div class="row" id="s-imp"><div class="t"><div class="n">导入备份</div><div class="s">选之前导出的备份文件，恢复进来（不会删掉现在的）</div></div><span class="ar">›</span></div>
     <div class="row" id="s-add"><div class="t"><div class="n">手动添加</div><div class="s">从手机里选角色卡、截图、头像、聊天记录</div></div><span class="ar">›</span></div>
     <div class="row"><div class="t"><div class="n">全屏打开</div><div class="s">谷歌右上角三个点 → 添加到主屏幕，从桌面图标打开就是全屏</div></div></div>
     <div class="sec">机器人用法</div>
@@ -593,6 +595,22 @@ function renderSet(pg) {
     `;
   $('#s-sync').onclick = async () => { await refresh(); render(); toast('已刷新'); };
   $('#s-add').onclick = () => $('#fin').click();
+  $('#s-exp').onclick = async () => {
+    toast('正在导出…'); await load(); let log = []; try { log = (await (await fetch(`${API}/api/cb/log?k=${KEY}`)).json()).log || []; } catch { }
+    const d = new Date(), name = `卡收纳备份_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.json`;
+    const blob = new Blob([JSON.stringify({ app: 'card-box', v: 1, at: Date.now(), lib: { chars: CH, lines: LN, items: IT }, log }, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    toast(`已导出：${CH.length} 个角色、${IT.length} 个文件的记录`, 3000);
+  };
+  $('#s-imp').onclick = async () => {
+    const fs = await pickFiles('.json,application/json'); if (!fs.length) return;
+    let b; try { b = JSON.parse(await fs[0].text()); } catch { return toast('这个文件读不出来'); }
+    if (!b || !b.lib) return toast('不是卡收纳的备份文件');
+    if (!(await askYes(`导入这个备份？里面有 ${(b.lib.chars || []).length} 个角色、${(b.lib.items || []).length} 个文件的记录`, '导入'))) return;
+    const r = await fetch(`${API}/api/cb/import?k=${KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lib: b.lib, log: b.log || [] }) });
+    const j = await r.json().catch(() => ({})); if (!j.ok) return toast('导入失败');
+    CH = j.chars || []; IT = j.items || []; LN = j.lines || []; toast(j.added ? `已导入，新加了 ${j.added} 个` : '已导入'); render();
+  };
 }
 $('#fin').onchange = async e => {
   const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return; toast('上传中…');
